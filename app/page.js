@@ -16,6 +16,8 @@ const webAddress = raw => {
   if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = `https://${u}`;
   try { const x = new URL(u); return /^https?:$/.test(x.protocol) && x.hostname.includes('.') ? u : null; } catch { return null; }
 };
+// A link whose title is only its address (saved before titles were read, or imported without one).
+const needsTitle = b => /^https?:/i.test(b.url) && (!b.title?.trim() || [b.url, host(b.url), b.url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')].includes(b.title.trim()));
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 export default function Page() {
@@ -145,14 +147,45 @@ function App({ user, show }) {
     setAdding({ url: '', title: '', folder: folders.includes(view) ? view : folders[0] || 'Unsorted' });
     setPanel(p => (p === 'add' ? null : 'add'));
   };
-  // Page title from our server (a browser can't read other sites' pages). null if it can't be had.
+  // Page title from our server (a browser can't read other sites' pages).
+  // The title, null if the page has none, or undefined if it couldn't be asked (offline, signed out, server error).
   const fetchTitle = async url => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const r = await fetch(`/api/title?url=${encodeURIComponent(url)}`, { headers: { authorization: `Bearer ${session?.access_token}` } });
+      if (r.status === 401 || r.status >= 500) return undefined;
       return (await r.json()).title || null;
-    } catch { return null; }
+    } catch { return undefined; }
   };
+  // Links saved without a real title (it's just the address, e.g. "prompt-by-lakshay.vercel.app") get the
+  // page's title, once per session after the first sync, 4 at a time. Addresses already tried on this device
+  // are remembered, so a page without a title isn't asked again on every visit.
+  const fixRan = useRef(false);
+  useEffect(() => {
+    if (!status.at || fixRan.current) return;
+    fixRan.current = true;
+    let tried = {};
+    try { tried = JSON.parse(localStorage.getItem('titleTried') || '{}'); } catch {}
+    const todo = [...new Set(ref.current.bookmarks.filter(b => needsTitle(b) && !tried[b.url]).map(b => b.url))];
+    if (!todo.length) return;
+    (async () => {
+      let fixed = 0;
+      const worker = async () => {
+        for (let url; (url = todo.shift()); ) {
+          const title = await fetchTitle(url);
+          if (title === undefined) continue; // try again next visit
+          tried[url] = 1;
+          if (!title) continue;
+          let changed = false;
+          update(d => ({ bookmarks: d.bookmarks.map(b => (b.url === url && needsTitle(b) && title !== b.title ? ((changed = true), { ...b, title }) : b)) }));
+          if (changed) fixed++;
+        }
+      };
+      await Promise.all([worker(), worker(), worker(), worker()]);
+      try { localStorage.setItem('titleTried', JSON.stringify(tried)); } catch {}
+      if (fixed) toast(`Added page titles to ${plural(fixed, 'link')}`);
+    })();
+  }, [status.at]);
   // While you type or paste an address, fill Title from the page (unless you've typed a title yourself).
   useEffect(() => {
     const url = webAddress(adding.url);

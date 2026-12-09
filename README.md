@@ -32,7 +32,7 @@ The screenshots use made-up sample data.
 
 - **Sign in** with the extension's email and password, **Create account**, or **Forgot password?** (emailed code). Same rules as the extension.
 - **Home:** greeting, clock, Google search, frequently used links, world clocks, over the Unsplash slideshow.
-- **Add link** (header): paste an address and the title fills in from the page (or type your own); pick a folder or type a new name. Saved before the title arrived? The link gets it a moment later. The site reads the page on its server (`/api/title`), only for signed-in users and only public addresses.
+- **Add link** (header): paste an address and the title fills in from the page (or type your own); pick a folder or type a new name. Saved before the title arrived? The link gets it a moment later. Links saved earlier whose title is just their address get their page titles too, in the background after you sign in. The site reads the page on its server (`/api/title`), only for signed-in users and only public addresses.
 - **Folders and search:** rename, delete (with Undo), edit titles, copy links. Press `/` to search. Alt+Up / Alt+Down on a folder moves it.
 - **Deleting** a link happens at once, with **Undo** in the message that appears (no "are you sure?" box).
 - **Frosted glass** over the photo: bright photos are dimmed so text stays readable. With "reduce transparency" turned on in your system settings, the panes turn solid.
