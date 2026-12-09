@@ -4,6 +4,30 @@ The URL Bookmarker extension as a website: open it on any phone or computer, sig
 
 *Developed by Lakshay.*
 
+## Screenshots
+
+The screenshots use made-up sample data.
+
+**Home:** greeting, clock, Google search, your most-used links and world clocks, over an Unsplash slideshow.
+
+![Home](screenshots/home.png)
+
+**Bookmarks:** every saved link as a card with its site icon, in folders. Press `/` to search.
+
+![All bookmarks](screenshots/bookmarks.png)
+
+**To-do:** a simple checklist that syncs with the extension.
+
+![To-do](screenshots/todo.png)
+
+**Sign in:** the same account as the extension. The eye button shows the password.
+
+![Sign in](screenshots/signin.png)
+
+**On a phone:** folders become a strip at the top, and the buttons stay visible.
+
+<img src="screenshots/phone.jpg" alt="Bookmarks on a phone" width="300">
+
 ## What it does
 
 - **Sign in** with the extension's email and password, **Create account**, or **Forgot password?** (emailed code). Same rules as the extension.
