@@ -32,7 +32,7 @@ The screenshots use made-up sample data.
 
 - **Sign in** with the extension's email and password, **Create account**, or **Forgot password?** (emailed code). Same rules as the extension.
 - **Home:** greeting, clock, Google search, frequently used links, world clocks, over the Unsplash slideshow.
-- **Add link** (header): address, optional title, folder (pick one or type a new name).
+- **Add link** (header): paste an address and the title fills in from the page (or type your own); pick a folder or type a new name. Saved before the title arrived? The link gets it a moment later. The site reads the page on its server (`/api/title`), only for signed-in users and only public addresses.
 - **Folders and search:** rename, delete (with Undo), edit titles, copy links. Press `/` to search. Alt+Up / Alt+Down on a folder moves it.
 - **Deleting** a link happens at once, with **Undo** in the message that appears (no "are you sure?" box).
 - **Frosted glass** over the photo: bright photos are dimmed so text stays readable. With "reduce transparency" turned on in your system settings, the panes turn solid.
@@ -51,7 +51,7 @@ npm run dev
 
 `.env.local` holds the Supabase URL and publishable key (copy `.env.example`). The publishable key is public by design: row-level security lets each user read only their own row. Never put the `service_role` key here.
 
-`node lib/sync.check.mjs` checks the sync rules.
+`node lib/sync.check.mjs` checks the sync rules; `node lib/title.check.mjs` checks title reading and the private-address guard.
 
 ## Put it online
 

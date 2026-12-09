@@ -9,6 +9,13 @@ import Login from './login';
 
 const ALL = '\0all', HOME = '\0home', TODO = '\0todo', NOTES = '\0notes';
 const folderOf = b => b.folder || 'Unsorted';
+// "example.com/x" → "https://example.com/x"; null if it isn't a web address.
+const webAddress = raw => {
+  let u = raw.trim();
+  if (!u) return null;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = `https://${u}`;
+  try { const x = new URL(u); return /^https?:$/.test(x.protocol) && x.hostname.includes('.') ? u : null; } catch { return null; }
+};
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 export default function Page() {
@@ -134,11 +141,32 @@ function App({ user, show }) {
     setAdding({ url: '', title: '', folder: folders.includes(view) ? view : folders[0] || 'Unsorted' });
     setPanel(p => (p === 'add' ? null : 'add'));
   };
+  // Page title from our server (a browser can't read other sites' pages). null if it can't be had.
+  const fetchTitle = async url => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const r = await fetch(`/api/title?url=${encodeURIComponent(url)}`, { headers: { authorization: `Bearer ${session?.access_token}` } });
+      return (await r.json()).title || null;
+    } catch { return null; }
+  };
+  // While you type or paste an address, fill Title from the page (unless you've typed a title yourself).
+  useEffect(() => {
+    const url = webAddress(adding.url);
+    if (panel !== 'add' || !url || (adding.title && !adding.auto)) return;
+    let stale = false;
+    const t = setTimeout(async () => {
+      setAdding(a => ({ ...a, looking: true }));
+      const title = await fetchTitle(url);
+      if (stale) return;
+      setAdding(a => (webAddress(a.url) !== url ? a
+        : { ...a, looking: false, ...(title && (!a.title || a.auto) && { title, auto: true }) }));
+    }, 450);
+    return () => { stale = true; clearTimeout(t); };
+  }, [adding.url, panel]);
   const addLink = e => {
     e.preventDefault();
-    let url = adding.url.trim();
-    if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = `https://${url}`;
-    try { new URL(url); } catch { return toast('That doesn’t look like a web address'); }
+    const url = webAddress(adding.url);
+    if (!url) return toast('That doesn’t look like a web address');
     const folder = adding.folder.trim() || 'Unsorted';
     if (data.bookmarks.some(b => b.url === url && folderOf(b) === folder)) return toast(`Already saved in “${folder}”`);
     update(d => ({
@@ -147,6 +175,10 @@ function App({ user, show }) {
     }));
     setPanel(null);
     toast(`Saved to “${folder}”`);
+    // Saved before the title arrived: put it on the saved link once it does.
+    if (!adding.title.trim()) fetchTitle(url).then(title => title && update(d => ({
+      bookmarks: d.bookmarks.map(b => (b.url === url && folderOf(b) === folder && b.title === host(url) ? { ...b, title } : b)),
+    })));
   };
 
   // ---------- Folder rename / delete ----------
@@ -280,7 +312,8 @@ function App({ user, show }) {
             <label>Address <input autoFocus required inputMode="url" autoComplete="off" spellCheck="false" placeholder="https://…" value={adding.url}
               onChange={e => setAdding(a => ({ ...a, url: e.target.value }))} /></label>
             <label><span className="lbl">Title <span className="opt">optional</span></span><input autoComplete="off" maxLength={300} value={adding.title}
-              onChange={e => setAdding(a => ({ ...a, title: e.target.value }))} /></label>
+              placeholder={adding.looking ? 'Getting the page title…' : 'Filled in from the page'}
+              onChange={e => setAdding(a => ({ ...a, title: e.target.value, auto: false }))} /></label>
             <label><span className="lbl">Folder <span className="opt">pick one or type a new name</span></span><input list="folderList" autoComplete="off" required value={adding.folder}
               onChange={e => setAdding(a => ({ ...a, folder: e.target.value }))} /></label>
             <datalist id="folderList">{folders.map(f => <option key={f} value={f} />)}</datalist>
