@@ -2,6 +2,20 @@
 // Same account as the extension: email + password, with emailed codes for sign-up and password reset.
 import { useState } from 'react';
 import { supabase } from '../lib/sync';
+import { I } from '../lib/icons';
+
+// Password box with an eye button that shows or hides what you typed.
+function Password(props) {
+  const [shown, setShown] = useState(false);
+  return (
+    <span className="pw">
+      <input {...props} type={shown ? 'text' : 'password'} minLength={6} required />
+      <button type="button" className="pw-eye" onClick={() => setShown(s => !s)} aria-label={shown ? 'Hide password' : 'Show password'} title={shown ? 'Hide password' : 'Show password'}>
+        <I n={shown ? 'eye-off' : 'eye'} />
+      </button>
+    </span>
+  );
+}
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -71,7 +85,7 @@ export default function Login() {
           <div className="acct-fields">
             <label>Email <input type="email" autoComplete="username" spellCheck="false" required value={email} onChange={e => setEmail(e.target.value)} /></label>
             <label>Password <span className="opt">at least 6 characters</span>
-              <input type="password" autoComplete="current-password" minLength={6} required value={password} onChange={e => setPassword(e.target.value)} />
+              <Password autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
             </label>
             <button className="link-btn" type="button" onClick={forgot}>Forgot password?</button>
           </div>
@@ -82,7 +96,7 @@ export default function Login() {
             </label>
             {pending === 'reset' && (
               <label>New password <span className="opt">at least 6 characters</span>
-                <input type="password" autoComplete="new-password" minLength={6} required value={newPw} onChange={e => setNewPw(e.target.value)} />
+                <Password autoComplete="new-password" value={newPw} onChange={e => setNewPw(e.target.value)} />
               </label>
             )}
             <button className="link-btn" type="button" onClick={resend}>Send a new code</button>

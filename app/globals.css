@@ -522,3 +522,7 @@ label.btn { cursor: pointer; }
 .login .sync-panel { position: static; width: min(360px, 100%); max-height: none; }
 .login .brand { width: auto; margin-bottom: 4px; }
 .login .brand img { width: 28px; height: 28px; }
+.pw { position: relative; display: flex; }
+.pw input { flex: 1; min-width: 0; padding-right: 38px; }
+.pw-eye { position: absolute; right: 3px; top: 50%; transform: translateY(-50%); width: 30px; height: 28px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+.pw-eye:hover { color: var(--text); background: rgb(255 255 255 / 10%); }
