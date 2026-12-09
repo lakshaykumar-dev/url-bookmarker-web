@@ -1,0 +1,38 @@
+# Bookmarks (website)
+
+The URL Bookmarker extension as a website: open it on any phone or computer, sign in, and your links, folders, to-dos, notes, greeting name and world clocks are there. It uses the **same Supabase account and data** as the extension (`bookmarker_data` table), so a link saved in the extension shows up here and the other way round.
+
+*Developed by Lakshay.*
+
+## What it does
+
+- **Sign in** with the extension's email and password, **Create account**, or **Forgot password?** (emailed code). Same rules as the extension.
+- **Home:** greeting, clock, Google search, frequently used links, world clocks, over the Unsplash slideshow.
+- **Add link** (header): address, optional title, folder (pick one or type a new name).
+- **Folders and search:** rename, delete (with Undo), edit titles, copy links. Press `/` to search. Alt+Up / Alt+Down on a folder moves it.
+- **To-do** and **Notes** with tabs and formatting, as in the extension.
+- **Import / Export** the same `bookmarks.json` file as the extension.
+- **On a phone:** open the site and choose *Add to Home screen*. On Android it then shows up in the **Share** menu: share a page to Bookmarks and the Add link panel opens with it filled in.
+
+Not here (browser-only features of the extension): Chrome's own bookmarks, the backup folder, the update button.
+
+## Run it
+
+```
+npm install
+npm run dev
+```
+
+`.env.local` holds the Supabase URL and publishable key (copy `.env.example`). The publishable key is public by design: row-level security lets each user read only their own row. Never put the `service_role` key here.
+
+`node lib/sync.check.mjs` checks the sync rules.
+
+## Put it online
+
+Deploy to [Vercel](https://vercel.com) (free): import the folder or its GitHub repo, add the two variables from `.env.example` under **Environment Variables**, deploy. The address Vercel gives you is the link to open on your phone.
+
+The Supabase project needs nothing new: the extension's `supabase.sql` already created the table and its policies.
+
+## Keep in step with the extension
+
+`lib/sync.js` copies the extension's merge rules (`mergeSync` in `shared.js`, the stamping in `background.js`). If those change in the extension, change them here too.

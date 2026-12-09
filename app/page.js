@@ -1,0 +1,437 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { supabase, EMPTY, stampChanges, syncWith, mergeSync, fingerprint } from '../lib/sync';
+import { Sprite, I } from '../lib/icons';
+import { Favicon, host, safeHref } from './favicon';
+import Home, { PhotoBg, useSlideshow } from './home';
+import Notes from './notes';
+import Login from './login';
+
+const ALL = '\0all', HOME = '\0home', TODO = '\0todo', NOTES = '\0notes';
+const folderOf = b => b.folder || 'Unsorted';
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+export default function Page() {
+  const [session, setSession] = useState();
+  const show = useSlideshow();
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => subscription.unsubscribe();
+  }, []);
+  return (
+    <>
+      <Sprite />
+      <PhotoBg show={show} />
+      {session === undefined ? null : session ? <App key={session.user.id} user={session.user} show={show} /> : <Login />}
+    </>
+  );
+}
+
+function App({ user, show }) {
+  const [data, setData] = useState(EMPTY);
+  const ref = useRef(EMPTY);
+  const [status, setStatus] = useState({});
+  const [selected, setSelected] = useState(HOME);
+  const [q, setQ] = useState('');
+  const [panel, setPanel] = useState(null); // 'account' | 'add'
+  const [adding, setAdding] = useState({ url: '', title: '', folder: '' });
+  const [renaming, setRenaming] = useState(false);
+  const [toastS, setToastS] = useState(null);
+  const [uses, setUses] = useState({}); // url -> { n, last }: Frequently used, this device only
+  const timer = useRef(), busy = useRef(false), toastTimer = useRef();
+  const cacheKey = `bookmarks:${user.id}`;
+
+  const toast = (text, action) => {
+    setToastS({ text, action });
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastS(null), action ? 6000 : 2200);
+  };
+  const put = next => {
+    ref.current = next;
+    setData(next);
+    try { localStorage.setItem(cacheKey, JSON.stringify(next)); } catch {}
+  };
+  // ---------- Sync: same row and rules as the extension ----------
+  const sync = async () => {
+    if (busy.current) return schedule(1000);
+    busy.current = true;
+    try {
+      const snap = ref.current;
+      let merged = await syncWith(snap, user.id);
+      if (ref.current !== snap) { merged = mergeSync(ref.current, merged); schedule(); } // edited while syncing
+      if (fingerprint(merged) !== fingerprint(ref.current)) put(merged);
+      setStatus({ at: Date.now() });
+    } catch (e) {
+      setStatus(s => ({ at: s.at, error: e.message === 'Failed to fetch' ? "Couldn't reach the server." : e.message || 'Sync failed' }));
+    } finally { busy.current = false; }
+  };
+  const syncRef = useRef(sync);
+  syncRef.current = sync;
+  const schedule = (ms = 1500) => { clearTimeout(timer.current); timer.current = setTimeout(() => syncRef.current(), ms); };
+  // Every change: stamp it like the extension does, show it, save it, sync soon.
+  const update = fn => {
+    const prev = ref.current;
+    put(stampChanges(prev, { ...prev, ...fn(prev) }));
+    schedule();
+  };
+
+  useEffect(() => {
+    try { const c = JSON.parse(localStorage.getItem(cacheKey)); if (c) put({ ...EMPTY, ...c }); } catch {}
+    try { setUses(JSON.parse(localStorage.getItem('linkUses') || '{}')); } catch {}
+    syncRef.current();
+    const every = setInterval(() => syncRef.current(), 60e3);
+    const back = () => document.hidden || syncRef.current();
+    document.addEventListener('visibilitychange', back);
+    // Shared from another app (Android share menu) or opened as /?url=…: open Add link with it.
+    const p = new URLSearchParams(location.search);
+    const shared = p.get('url') || (p.get('text') || '').match(/https?:\/\/\S+/)?.[0];
+    if (shared) {
+      setAdding({ url: shared, title: p.get('title') || '', folder: '' });
+      setPanel('add');
+      history.replaceState(null, '', '/');
+    }
+    return () => { clearInterval(every); document.removeEventListener('visibilitychange', back); };
+  }, []);
+
+  // Clicking outside a panel, or Esc, closes it. '/' focuses search.
+  useEffect(() => {
+    const down = e => { if (!e.target.closest('[data-panel], [data-panel-btn]')) setPanel(null); };
+    const key = e => {
+      if (e.key === 'Escape') setPanel(null);
+      const a = document.activeElement;
+      if (e.key === '/' && !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && !a.isContentEditable) { e.preventDefault(); document.getElementById('q').focus(); }
+    };
+    document.addEventListener('pointerdown', down);
+    document.addEventListener('keydown', key);
+    return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key); };
+  }, []);
+
+  const folders = [...new Set([...data.folders, ...data.bookmarks.map(folderOf)])];
+  const view = [ALL, HOME, TODO, NOTES].includes(selected) || folders.includes(selected) ? selected : ALL;
+  const homeMode = !q && view === HOME;
+  useEffect(() => { document.body.classList.toggle('home-mode', homeMode); }, [homeMode]);
+  const select = name => { setSelected(name); setQ(''); setRenaming(false); document.querySelector('main')?.scrollTo(0, 0); };
+  const undo = before => ({ label: 'Undo', run: () => update(() => before) });
+
+  // ---------- Frequently used ----------
+  const saveUses = u => { setUses(u); localStorage.setItem('linkUses', JSON.stringify(u)); };
+  const track = url => saveUses({ ...uses, [url]: { n: (uses[url]?.n || 0) + 1, last: Date.now() } });
+  const known = new Map(data.bookmarks.map(b => [b.url, b]));
+  const top = Object.entries(uses).filter(([u]) => known.has(u)).sort(([, a], [, b]) => b.n - a.n || b.last - a.last).slice(0, 8).map(([u]) => known.get(u));
+  const forget = (url, name) => {
+    const before = uses, u = { ...uses };
+    delete u[url];
+    saveUses(u);
+    toast(`Removed “${name}” from Frequently used`, { label: 'Undo', run: () => saveUses(before) });
+  };
+
+  // ---------- Add a link ----------
+  const openAdd = () => {
+    setAdding({ url: '', title: '', folder: folders.includes(view) ? view : folders[0] || 'Unsorted' });
+    setPanel(p => (p === 'add' ? null : 'add'));
+  };
+  const addLink = e => {
+    e.preventDefault();
+    let url = adding.url.trim();
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(url)) url = `https://${url}`;
+    try { new URL(url); } catch { return toast('That doesn’t look like a web address'); }
+    const folder = adding.folder.trim() || 'Unsorted';
+    if (data.bookmarks.some(b => b.url === url && folderOf(b) === folder)) return toast(`Already saved in “${folder}”`);
+    update(d => ({
+      bookmarks: [{ url, title: adding.title.trim() || host(url), folder, savedAt: new Date().toISOString() }, ...d.bookmarks],
+      folders: d.folders.includes(folder) ? d.folders : [...d.folders, folder],
+    }));
+    setPanel(null);
+    toast(`Saved to “${folder}”`);
+  };
+
+  // ---------- Folder rename / delete ----------
+  const commitRename = name => {
+    const old = view;
+    setRenaming(false);
+    name = name.trim();
+    if (!name || name === old) return;
+    const merge = folders.includes(name);
+    if (merge && !confirm(`A folder named "${name}" already exists. Move all links from "${old}" into it?`)) return;
+    const before = { bookmarks: data.bookmarks, folders: data.folders };
+    const inTarget = new Set(data.bookmarks.filter(b => folderOf(b) === name).map(b => b.url));
+    let nextFolders = data.folders.filter(f => f !== old);
+    if (!merge) {
+      nextFolders = [...data.folders];
+      const at = nextFolders.indexOf(old);
+      if (at >= 0) nextFolders[at] = name; else nextFolders.push(name);
+    }
+    update(() => ({
+      bookmarks: data.bookmarks.filter(b => !(folderOf(b) === old && inTarget.has(b.url))).map(b => (folderOf(b) === old ? { ...b, folder: name } : b)),
+      folders: nextFolders,
+    }));
+    setSelected(name);
+    toast(merge ? `Moved links into “${name}”` : `Renamed to “${name}”`, undo(before));
+  };
+  const deleteFolder = () => {
+    const name = view, count = data.bookmarks.filter(b => folderOf(b) === name).length;
+    if (!confirm(count ? `Delete the folder "${name}" and its ${plural(count, 'link')}?` : `Delete the empty folder "${name}"?`)) return;
+    const before = { bookmarks: data.bookmarks, folders: data.folders };
+    select(ALL);
+    update(d => ({ bookmarks: d.bookmarks.filter(b => folderOf(b) !== name), folders: d.folders.filter(f => f !== name) }));
+    toast(`Deleted “${name}”`, undo(before));
+  };
+  // Move a folder up/down in the list (Alt+Up / Alt+Down on it).
+  const moveFolder = (name, by) => {
+    const list = folders.filter(f => f !== name), to = folders.indexOf(name) + by;
+    if (to < 0 || to > list.length) return;
+    list.splice(to, 0, name);
+    update(() => ({ folders: list }));
+  };
+
+  // ---------- Import / export (same file as the extension's) ----------
+  const exportJson = () => {
+    const { folders: f, bookmarks, todos, notes, name, zones } = ref.current;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ folders: f, bookmarks, todos, notes, home: { name, ...(zones && { zones }) } }, null, 2)], { type: 'application/json' }));
+    a.download = 'bookmarks.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  const importJson = async e => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const d = JSON.parse(await file.text());
+      const incoming = Array.isArray(d) ? d : d?.bookmarks || [];
+      let added = 0;
+      update(s => {
+        const seen = new Set(s.bookmarks.map(b => `${folderOf(b)}\n${b.url}`));
+        const fs = [...s.folders];
+        for (const f of [...(d?.folders || []), ...incoming.map(folderOf)]) if (typeof f === 'string' && !fs.includes(f)) fs.push(f);
+        const fresh = incoming.filter(b => b?.url && !seen.has(`${folderOf(b)}\n${b.url}`) && seen.add(`${folderOf(b)}\n${b.url}`))
+          .map(b => ({ url: b.url, title: b.title || b.url, folder: folderOf(b), icon: b.icon, savedAt: b.savedAt || new Date().toISOString() }));
+        added += fresh.length;
+        const extra = {};
+        for (const k of ['todos', 'notes']) {
+          if (!Array.isArray(d?.[k])) continue;
+          const ids = new Set(s[k].map(x => x.id));
+          const more = d[k].filter(x => x?.id && !ids.has(x.id) && ids.add(x.id));
+          if (more.length) { extra[k] = [...more, ...s[k]]; added += more.length; }
+        }
+        return { bookmarks: [...s.bookmarks, ...fresh], folders: fs, ...extra };
+      });
+      toast(`Imported ${plural(added, 'new item')}. Nothing you already had was changed.`);
+    } catch (err) { toast(`Couldn't import that file: ${err.message}`); }
+  };
+
+  // ---------- Bookmark rows ----------
+  let rows = data.bookmarks.map((b, i) => [b, i]);
+  const query = q.trim().toLowerCase();
+  if (query) {
+    const words = query.split(/\s+/);
+    rows = rows.filter(([b]) => words.every(w => `${b.title} ${b.url} ${folderOf(b)}`.toLowerCase().includes(w)));
+  } else if (view !== ALL) rows = rows.filter(([b]) => folderOf(b) === view);
+  const showFolder = !!query || view === ALL;
+
+  const navButton = (name, label, count, icon, extra = {}) => (
+    <button key={name} className={view === name && !q ? 'active' : ''} onClick={() => select(name)} {...extra}>
+      <I n={icon} /><span className="name" title={label}>{label}</span><span className="count">{count ?? ''}</span>
+    </button>
+  );
+  const err = status.error, time = status.at && new Date(status.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+  return (
+    <>
+      <header>
+        <div className="brand"><img src="/icon.png" alt="" /><span>Bookmarks<small>Developed by Lakshay</small></span></div>
+        <label className="search">
+          <I n="search" />
+          <input id="q" type="search" placeholder="Search by title, URL or folder" aria-label="Search bookmarks" autoComplete="off"
+            value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Escape' && setQ('')} />
+          <kbd>/</kbd>
+        </label>
+        <div className="actions">
+          <button className="btn primary-btn" data-panel-btn title="Add a link" onClick={openAdd}><I n="plus" /><span>Add link</span></button>
+          <button className={`btn${err ? ' err' : ' on'}`} data-panel-btn title={err ? `Sync problem: ${err}` : time ? `Synced at ${time}` : 'Syncing…'}
+            onClick={() => setPanel(p => (p === 'account' ? null : 'account'))}><I n="sync" /><span>Sync</span></button>
+          <label className="btn" title="Import JSON"><I n="upload" /><span>Import</span>
+            <input type="file" accept=".json,application/json" hidden onChange={importJson} /></label>
+          <button className="btn" title="Export JSON" onClick={exportJson}><I n="download" /><span>Export</span></button>
+        </div>
+      </header>
+
+      {panel === 'account' && (
+        <div className="home-settings sync-panel" data-panel>
+          <strong>Your account</strong>
+          <p className="hint">Signed in as {user.email}. Your links, folders, to-dos and notes sync with the extension and every device you sign in on.</p>
+          <p className="hint">{err ? '' : time ? `Last synced at ${time}.` : 'Syncing…'}</p>
+          <p className="note">{err || ''}</p>
+          <div className="sync-buttons">
+            <button className="btn small" type="button" onClick={async () => { localStorage.removeItem(cacheKey); await supabase.auth.signOut(); }}>Sign out</button>
+            <button className="btn small primary-btn" type="button" onClick={() => sync()}>Sync now</button>
+          </div>
+        </div>
+      )}
+      {panel === 'add' && (
+        <form className="home-settings sync-panel" data-panel onSubmit={addLink}>
+          <strong>Add a link</strong>
+          <div className="acct-fields">
+            <label>Address <input autoFocus required inputMode="url" autoComplete="off" spellCheck="false" placeholder="https://…" value={adding.url}
+              onChange={e => setAdding(a => ({ ...a, url: e.target.value }))} /></label>
+            <label>Title <span className="opt">optional</span><input autoComplete="off" maxLength={300} value={adding.title}
+              onChange={e => setAdding(a => ({ ...a, title: e.target.value }))} /></label>
+            <label>Folder <span className="opt">pick one or type a new name</span><input list="folderList" autoComplete="off" required value={adding.folder}
+              onChange={e => setAdding(a => ({ ...a, folder: e.target.value }))} /></label>
+            <datalist id="folderList">{folders.map(f => <option key={f} value={f} />)}</datalist>
+          </div>
+          <div className="sync-buttons">
+            <button className="btn small" type="button" onClick={() => setPanel(null)}>Cancel</button>
+            <button className="btn small primary-btn" type="submit">Save</button>
+          </div>
+        </form>
+      )}
+
+      <div className="layout">
+        <nav aria-label="Folders">
+          {navButton(HOME, 'Home', null, 'home')}
+          {navButton(TODO, 'To-do', data.todos.filter(t => !t.done).length || null, 'todo')}
+          {navButton(NOTES, 'Notes', data.notes.length || null, 'note')}
+          {navButton(ALL, 'All bookmarks', data.bookmarks.length, 'all')}
+          <div className="label" title="Alt+Up / Alt+Down on a folder moves it">Folders</div>
+          {folders.map(f => navButton(f, f, data.bookmarks.filter(x => folderOf(x) === f).length, 'folder', {
+            onKeyDown: e => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveFolder(f, e.key === 'ArrowUp' ? -1 : 1); } },
+          }))}
+        </nav>
+        <main>
+          {homeMode ? <Home data={data} update={update} show={show} top={top} track={track} forget={forget} toast={toast} />
+            : !q && view === TODO ? <Todo data={data} update={update} toast={toast} />
+            : !q && view === NOTES ? <Notes data={data} update={update} toast={toast} />
+            : (
+              <div className="wrap">
+                <div className="heading">
+                  {renaming
+                    ? <input className="rename-input" aria-label="Folder name" autoComplete="off" autoFocus defaultValue={view}
+                        onFocus={e => e.target.select()} onBlur={e => commitRename(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') setRenaming(false); }} />
+                    : <h2>{query ? `Results for “${q.trim()}”` : view === ALL ? 'All bookmarks' : view}</h2>}
+                  <span className="pill">{plural(rows.length, 'link')}</span>
+                  {!renaming && !query && view !== ALL && (
+                    <div className="folder-actions">
+                      <button className="btn small" title="Rename folder" onClick={() => setRenaming(true)}><I n="pencil" /><span>Rename</span></button>
+                      <button className="btn small danger" title="Delete folder" onClick={deleteFolder}><I n="trash" /><span>Delete folder</span></button>
+                    </div>
+                  )}
+                </div>
+                {rows.length ? (
+                  <ul>{rows.map(([b, i]) => <Row key={`${folderOf(b)}\n${b.url}`} b={b} i={i} showFolder={showFolder} data={data} update={update} toast={toast} select={select} track={track} />)}</ul>
+                ) : (
+                  <div className="empty">
+                    <div className="circle"><I n={query ? 'search' : data.bookmarks.length ? 'folder' : 'bookmark'} /></div>
+                    <strong>{query ? 'No matches' : data.bookmarks.length ? 'This folder is empty' : 'No bookmarks yet'}</strong>
+                    <span>{query ? 'Try a different word, or part of the URL.' : 'Click Add link to save one here.'}</span>
+                  </div>
+                )}
+              </div>
+            )}
+        </main>
+      </div>
+      <div id="toast" role="status" className={toastS ? 'show' : ''}>
+        {toastS && <span>{toastS.text}</span>}
+        {toastS?.action && <button onClick={() => { setToastS(null); toastS.action.run(); }}>{toastS.action.label}</button>}
+      </div>
+    </>
+  );
+}
+
+function Row({ b, i, showFolder, data, update, toast, select, track }) {
+  const [editing, setEditing] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const before = () => ({ bookmarks: data.bookmarks, folders: data.folders });
+  const saveTitle = title => {
+    setEditing(false);
+    title = title.trim();
+    if (!title || title === b.title) return;
+    const was = before();
+    update(d => ({ bookmarks: d.bookmarks.map((x, j) => (j === i ? { ...b, title } : x)) }));
+    toast('Title saved', { label: 'Undo', run: () => update(() => was) });
+  };
+  const del = () => {
+    if (!confirm(`Delete "${b.title || b.url}" from ${folderOf(b)}?`)) return;
+    const was = before();
+    update(d => ({ bookmarks: d.bookmarks.filter((_, j) => j !== i) }));
+    toast('Bookmark deleted', { label: 'Undo', run: () => update(() => was) });
+  };
+  const copy = async () => {
+    await navigator.clipboard.writeText(b.url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1200);
+  };
+  return (
+    <li className={editing ? 'editing' : ''}>
+      <span className="fav"><Favicon url={b.url} icon={b.icon} /></span>
+      <div className="info">
+        {editing
+          ? <input className="title-input" aria-label="Title" autoFocus defaultValue={b.title || ''} placeholder={b.url} maxLength={300}
+              onFocus={e => e.target.select()} onBlur={e => saveTitle(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') setEditing(false); }} />
+          : <a href={safeHref(b.url)} target="_blank" rel="noopener" title={b.url} onClick={() => track(b.url)} onAuxClick={e => e.button === 1 && track(b.url)}>{b.title || b.url}</a>}
+        <div className="meta">{host(b.url)}</div>
+      </div>
+      {showFolder && <button className="chip" title={`Open ${folderOf(b)}`} onClick={() => select(folderOf(b))}><I n="folder" /><span>{folderOf(b)}</span></button>}
+      <div className="row-actions">
+        <button className={`icon-btn${copied ? ' done' : ''}`} title="Copy link" onClick={copy}><I n={copied ? 'check' : 'copy'} /></button>
+        <button className="icon-btn" title="Edit title" onClick={() => setEditing(true)}><I n="pencil" /></button>
+        <button className="icon-btn danger" title="Delete" onClick={del}><I n="trash" /></button>
+      </div>
+    </li>
+  );
+}
+
+function Todo({ data, update, toast }) {
+  const [text, setText] = useState('');
+  const todos = [...data.todos].sort((a, b) => a.done - b.done);
+  const open = todos.filter(t => !t.done).length;
+  const save = todos => update(() => ({ todos }));
+  return (
+    <section className="wrap todo">
+      <div className="heading">
+        <h2>To-do</h2>
+        <span className="pill">{open} open</span>
+        {open !== todos.length && (
+          <div className="folder-actions">
+            <button className="btn small" title="Remove finished tasks" onClick={() => {
+              const before = data.todos;
+              save(data.todos.filter(t => !t.done));
+              toast('Finished tasks cleared', { label: 'Undo', run: () => save(before) });
+            }}><I n="trash" /><span>Clear done</span></button>
+          </div>
+        )}
+      </div>
+      <form className="todo-add" onSubmit={e => {
+        e.preventDefault();
+        if (!text.trim()) return;
+        save([{ id: crypto.randomUUID(), text: text.trim(), done: false, at: new Date().toISOString() }, ...data.todos]);
+        setText('');
+      }}>
+        <I n="plus" />
+        <input placeholder="Add a task and press Enter" aria-label="New task" autoComplete="off" maxLength={300} value={text} onChange={e => setText(e.target.value)} />
+      </form>
+      {todos.length ? (
+        <ul className="todo-list">
+          {todos.map(t => (
+            <li key={t.id} className={t.done ? 'done' : ''}>
+              <input type="checkbox" checked={!!t.done} title={t.done ? 'Mark as not done' : 'Mark as done'}
+                onChange={e => save(data.todos.map(x => (x.id === t.id ? { ...x, done: e.target.checked } : x)))} />
+              <span className="todo-text">{t.text}</span>
+              <button className="icon-btn danger" title="Delete task" onClick={() => save(data.todos.filter(x => x.id !== t.id))}><I n="trash" /></button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="empty">
+          <div className="circle"><I n="todo" /></div>
+          <strong>Nothing to do</strong>
+          <span>Tasks you add here sync to the extension and your other devices too.</span>
+        </div>
+      )}
+    </section>
+  );
+}
