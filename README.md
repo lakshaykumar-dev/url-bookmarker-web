@@ -38,7 +38,7 @@ The screenshots use made-up sample data.
 - **Frosted glass** over the photo: bright photos are dimmed so text stays readable. With "reduce transparency" turned on in your system settings, the panes turn solid.
 - **To-do** and **Notes** with tabs and formatting, as in the extension.
 - **Import / Export** the same `bookmarks.json` file as the extension.
-- **On a phone:** open the site and choose *Add to Home screen*. On Android it then shows up in the **Share** menu: share a page to Bookmarks and the Add link panel opens with it filled in.
+- **Install it as an app:** on Android and in Chrome or Edge on a computer, click **Install app** in the header. On iPhone, tap **Share** in Safari, then **Add to Home Screen**. It opens in its own window, works offline (your links come from the copy saved on the device and sync when you're back online), and long-pressing the icon offers **Add link**. On Android it also shows up in the **Share** menu: share a page to Bookmarks and the Add link panel opens with it filled in.
 
 Not here (browser-only features of the extension): Chrome's own bookmarks, the backup folder, the update button.
 

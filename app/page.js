@@ -24,6 +24,8 @@ export default function Page() {
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    // Offline support for the installed app. Not in development: it would serve stale builds while you edit.
+    if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     return () => subscription.unsubscribe();
   }, []);
   return (
@@ -47,7 +49,8 @@ function App({ user, show }) {
   const [adding, setAdding] = useState({ url: '', title: '', folder: '' });
   const [renaming, setRenaming] = useState(false);
   const [toastS, setToastS] = useState(null);
-  const [uses, setUses] = useState({}); // url -> { n, last }: Frequently used, this device only
+  const [uses, setUses] = useState({});
+  const install = useInstall(); // url -> { n, last }: Frequently used, this device only
   const timer = useRef(), busy = useRef(false), toastTimer = useRef();
   const cacheKey = `bookmarks:${user.id}`;
 
@@ -96,6 +99,7 @@ function App({ user, show }) {
     // Shared from another app (Android share menu) or opened as /?url=…: open Add link with it.
     const p = new URLSearchParams(location.search);
     const shared = p.get('url') || (p.get('text') || '').match(/https?:\/\/\S+/)?.[0];
+    if (p.has('add') && !shared) { setPanel('add'); history.replaceState(null, '', '/'); }
     if (shared) {
       setAdding({ url: shared, title: p.get('title') || '', folder: '' });
       setPanel('add');
@@ -285,6 +289,7 @@ function App({ user, show }) {
         </label>
         <div className="actions">
           <button className="btn primary-btn" data-panel-btn title="Add a link" aria-label="Add link" onClick={openAdd}><I n="plus" /><span>Add link</span></button>
+          {install.prompt && <button className="btn" title="Install Bookmarks as an app" aria-label="Install app" onClick={install.run}><I n="download" /><span>Install app</span></button>}
           <button className={`btn${err ? ' err' : ' on'}${syncing ? ' syncing' : ''}`} data-panel-btn title={syncing ? 'Syncing…' : err ? `Sync problem: ${err}` : time ? `Synced at ${time}` : 'Syncing…'} aria-label="Sync"
             onClick={() => setPanel(p => (p === 'account' ? null : 'account'))}><I n="sync" /><span>Sync</span></button>
           <label className="btn" title="Import JSON" aria-label="Import"><I n="upload" /><span>Import</span>
@@ -299,6 +304,7 @@ function App({ user, show }) {
           <p className="hint">Signed in as {user.email}. Your links, folders, to-dos and notes sync with the extension and every device you sign in on.</p>
           <p className="hint">{err ? '' : time ? `Last synced at ${time}.` : 'Syncing…'}</p>
           <p className="note">{err || ''}</p>
+          {install.ios && <p className="hint">Use it like an app: tap <strong>Share</strong> in Safari, then <strong>Add to Home Screen</strong>.</p>}
           <div className="sync-buttons">
             <button className="btn small" type="button" onClick={async () => { localStorage.removeItem(cacheKey); await supabase.auth.signOut(); }}>Sign out</button>
             <button className="btn small primary-btn" type="button" onClick={() => sync()}>Sync now</button>
@@ -481,4 +487,21 @@ function Todo({ data, update, toast }) {
       )}
     </section>
   );
+}
+
+// "Install app": Chrome, Edge and Android offer an install prompt we can trigger from a button.
+// iPhone Safari has none, so the account panel tells you how instead. Nothing shows once it's installed.
+function useInstall() {
+  const [prompt, setPrompt] = useState(null);
+  const [ios, setIos] = useState(false);
+  useEffect(() => {
+    const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    setIos(!installed && /iphone|ipad|ipod/i.test(navigator.userAgent));
+    const offer = e => { e.preventDefault(); setPrompt(e); };
+    const done = () => setPrompt(null);
+    addEventListener('beforeinstallprompt', offer);
+    addEventListener('appinstalled', done);
+    return () => { removeEventListener('beforeinstallprompt', offer); removeEventListener('appinstalled', done); };
+  }, []);
+  return { prompt, ios, run: async () => { prompt.prompt(); await prompt.userChoice.catch(() => {}); setPrompt(null); } };
 }
