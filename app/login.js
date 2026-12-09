@@ -84,7 +84,7 @@ export default function Login() {
         {!pending ? (
           <div className="acct-fields">
             <label>Email <input type="email" autoComplete="username" spellCheck="false" required value={email} onChange={e => setEmail(e.target.value)} /></label>
-            <label>Password <span className="opt">at least 6 characters</span>
+            <label><span className="lbl">Password <span className="opt">at least 6 characters</span></span>
               <Password autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
             </label>
             <button className="link-btn" type="button" onClick={forgot}>Forgot password?</button>
@@ -95,7 +95,7 @@ export default function Login() {
               <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" maxLength={10} required autoFocus value={code} onChange={e => setCode(e.target.value)} />
             </label>
             {pending === 'reset' && (
-              <label>New password <span className="opt">at least 6 characters</span>
+              <label><span className="lbl">New password <span className="opt">at least 6 characters</span></span>
                 <Password autoComplete="new-password" value={newPw} onChange={e => setNewPw(e.target.value)} />
               </label>
             )}

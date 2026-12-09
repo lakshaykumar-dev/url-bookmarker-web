@@ -32,6 +32,8 @@ function App({ user, show }) {
   const [data, setData] = useState(EMPTY);
   const ref = useRef(EMPTY);
   const [status, setStatus] = useState({});
+  const [syncing, setSyncing] = useState(false);
+  const [loaded, setLoaded] = useState(false); // have data to show (cache or first sync)
   const [selected, setSelected] = useState(HOME);
   const [q, setQ] = useState('');
   const [panel, setPanel] = useState(null); // 'account' | 'add'
@@ -56,6 +58,7 @@ function App({ user, show }) {
   const sync = async () => {
     if (busy.current) return schedule(1000);
     busy.current = true;
+    setSyncing(true);
     try {
       const snap = ref.current;
       let merged = await syncWith(snap, user.id);
@@ -64,7 +67,7 @@ function App({ user, show }) {
       setStatus({ at: Date.now() });
     } catch (e) {
       setStatus(s => ({ at: s.at, error: e.message === 'Failed to fetch' ? "Couldn't reach the server." : e.message || 'Sync failed' }));
-    } finally { busy.current = false; }
+    } finally { busy.current = false; setSyncing(false); setLoaded(true); }
   };
   const syncRef = useRef(sync);
   syncRef.current = sync;
@@ -77,7 +80,7 @@ function App({ user, show }) {
   };
 
   useEffect(() => {
-    try { const c = JSON.parse(localStorage.getItem(cacheKey)); if (c) put({ ...EMPTY, ...c }); } catch {}
+    try { const c = JSON.parse(localStorage.getItem(cacheKey)); if (c) { put({ ...EMPTY, ...c }); setLoaded(true); } } catch {}
     try { setUses(JSON.parse(localStorage.getItem('linkUses') || '{}')); } catch {}
     syncRef.current();
     const every = setInterval(() => syncRef.current(), 60e3);
@@ -244,17 +247,17 @@ function App({ user, show }) {
         <div className="brand"><img src="/icon.png" alt="" /><span>Bookmarks<small>Developed by Lakshay</small></span></div>
         <label className="search">
           <I n="search" />
-          <input id="q" type="search" placeholder="Search by title, URL or folder" aria-label="Search bookmarks" autoComplete="off"
+          <input id="q" type="search" placeholder="Search bookmarks" title="Search by title, address or folder" aria-label="Search bookmarks" autoComplete="off"
             value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Escape' && setQ('')} />
           <kbd>/</kbd>
         </label>
         <div className="actions">
-          <button className="btn primary-btn" data-panel-btn title="Add a link" onClick={openAdd}><I n="plus" /><span>Add link</span></button>
-          <button className={`btn${err ? ' err' : ' on'}`} data-panel-btn title={err ? `Sync problem: ${err}` : time ? `Synced at ${time}` : 'Syncing…'}
+          <button className="btn primary-btn" data-panel-btn title="Add a link" aria-label="Add link" onClick={openAdd}><I n="plus" /><span>Add link</span></button>
+          <button className={`btn${err ? ' err' : ' on'}${syncing ? ' syncing' : ''}`} data-panel-btn title={syncing ? 'Syncing…' : err ? `Sync problem: ${err}` : time ? `Synced at ${time}` : 'Syncing…'} aria-label="Sync"
             onClick={() => setPanel(p => (p === 'account' ? null : 'account'))}><I n="sync" /><span>Sync</span></button>
-          <label className="btn" title="Import JSON"><I n="upload" /><span>Import</span>
+          <label className="btn" title="Import JSON" aria-label="Import"><I n="upload" /><span>Import</span>
             <input type="file" accept=".json,application/json" hidden onChange={importJson} /></label>
-          <button className="btn" title="Export JSON" onClick={exportJson}><I n="download" /><span>Export</span></button>
+          <button className="btn" title="Export JSON" aria-label="Export" onClick={exportJson}><I n="download" /><span>Export</span></button>
         </div>
       </header>
 
@@ -276,9 +279,9 @@ function App({ user, show }) {
           <div className="acct-fields">
             <label>Address <input autoFocus required inputMode="url" autoComplete="off" spellCheck="false" placeholder="https://…" value={adding.url}
               onChange={e => setAdding(a => ({ ...a, url: e.target.value }))} /></label>
-            <label>Title <span className="opt">optional</span><input autoComplete="off" maxLength={300} value={adding.title}
+            <label><span className="lbl">Title <span className="opt">optional</span></span><input autoComplete="off" maxLength={300} value={adding.title}
               onChange={e => setAdding(a => ({ ...a, title: e.target.value }))} /></label>
-            <label>Folder <span className="opt">pick one or type a new name</span><input list="folderList" autoComplete="off" required value={adding.folder}
+            <label><span className="lbl">Folder <span className="opt">pick one or type a new name</span></span><input list="folderList" autoComplete="off" required value={adding.folder}
               onChange={e => setAdding(a => ({ ...a, folder: e.target.value }))} /></label>
             <datalist id="folderList">{folders.map(f => <option key={f} value={f} />)}</datalist>
           </div>
@@ -320,7 +323,9 @@ function App({ user, show }) {
                     </div>
                   )}
                 </div>
-                {rows.length ? (
+                {!rows.length && !loaded && !query ? (
+                  <ul className="skeleton" aria-label="Loading your bookmarks">{[0, 1, 2, 3, 4, 5].map(k => <li key={k} />)}</ul>
+                ) : rows.length ? (
                   <ul>{rows.map(([b, i]) => <Row key={`${folderOf(b)}\n${b.url}`} b={b} i={i} showFolder={showFolder} data={data} update={update} toast={toast} select={select} track={track} />)}</ul>
                 ) : (
                   <div className="empty">
@@ -344,6 +349,14 @@ function App({ user, show }) {
 function Row({ b, i, showFolder, data, update, toast, select, track }) {
   const [editing, setEditing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(false); // phones: copy / edit / delete behind "⋯"
+  const li = useRef();
+  useEffect(() => {
+    if (!open) return;
+    const away = e => !li.current?.contains(e.target) && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
   const before = () => ({ bookmarks: data.bookmarks, folders: data.folders });
   const saveTitle = title => {
     setEditing(false);
@@ -353,8 +366,8 @@ function Row({ b, i, showFolder, data, update, toast, select, track }) {
     update(d => ({ bookmarks: d.bookmarks.map((x, j) => (j === i ? { ...b, title } : x)) }));
     toast('Title saved', { label: 'Undo', run: () => update(() => was) });
   };
+  // No "are you sure?": the toast's Undo puts it back.
   const del = () => {
-    if (!confirm(`Delete "${b.title || b.url}" from ${folderOf(b)}?`)) return;
     const was = before();
     update(d => ({ bookmarks: d.bookmarks.filter((_, j) => j !== i) }));
     toast('Bookmark deleted', { label: 'Undo', run: () => update(() => was) });
@@ -365,7 +378,7 @@ function Row({ b, i, showFolder, data, update, toast, select, track }) {
     setTimeout(() => setCopied(false), 1200);
   };
   return (
-    <li className={editing ? 'editing' : ''}>
+    <li ref={li} className={editing ? 'editing' : open ? 'open' : ''}>
       <span className="fav"><Favicon url={b.url} icon={b.icon} /></span>
       <div className="info">
         {editing
@@ -377,10 +390,11 @@ function Row({ b, i, showFolder, data, update, toast, select, track }) {
       </div>
       {showFolder && <button className="chip" title={`Open ${folderOf(b)}`} onClick={() => select(folderOf(b))}><I n="folder" /><span>{folderOf(b)}</span></button>}
       <div className="row-actions">
-        <button className={`icon-btn${copied ? ' done' : ''}`} title="Copy link" onClick={copy}><I n={copied ? 'check' : 'copy'} /></button>
-        <button className="icon-btn" title="Edit title" onClick={() => setEditing(true)}><I n="pencil" /></button>
-        <button className="icon-btn danger" title="Delete" onClick={del}><I n="trash" /></button>
+        <button className={`icon-btn${copied ? ' done' : ''}`} title="Copy link" aria-label="Copy link" onClick={copy}><I n={copied ? 'check' : 'copy'} /></button>
+        <button className="icon-btn" title="Edit title" aria-label="Edit title" onClick={() => { setOpen(false); setEditing(true); }}><I n="pencil" /></button>
+        <button className="icon-btn danger" title="Delete" aria-label="Delete" onClick={del}><I n="trash" /></button>
       </div>
+      {!editing && <button className="icon-btn more" aria-label="Actions" aria-expanded={open} onClick={() => setOpen(o => !o)}><I n="more" /></button>}
     </li>
   );
 }
@@ -421,7 +435,7 @@ function Todo({ data, update, toast }) {
               <input type="checkbox" checked={!!t.done} title={t.done ? 'Mark as not done' : 'Mark as done'}
                 onChange={e => save(data.todos.map(x => (x.id === t.id ? { ...x, done: e.target.checked } : x)))} />
               <span className="todo-text">{t.text}</span>
-              <button className="icon-btn danger" title="Delete task" onClick={() => save(data.todos.filter(x => x.id !== t.id))}><I n="trash" /></button>
+              <button className="icon-btn danger" title="Delete task" aria-label="Delete task" onClick={() => save(data.todos.filter(x => x.id !== t.id))}><I n="trash" /></button>
             </li>
           ))}
         </ul>

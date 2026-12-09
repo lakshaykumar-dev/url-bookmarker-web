@@ -24,7 +24,7 @@ The screenshots use made-up sample data.
 
 ![Sign in](screenshots/signin.png)
 
-**On a phone:** folders become a strip at the top, and the buttons stay visible.
+**On a phone:** folders become a strip at the top. Each link's copy, edit and delete sit behind its "⋯" button, so titles get the full width.
 
 <img src="screenshots/phone.jpg" alt="Bookmarks on a phone" width="300">
 
@@ -34,6 +34,8 @@ The screenshots use made-up sample data.
 - **Home:** greeting, clock, Google search, frequently used links, world clocks, over the Unsplash slideshow.
 - **Add link** (header): address, optional title, folder (pick one or type a new name).
 - **Folders and search:** rename, delete (with Undo), edit titles, copy links. Press `/` to search. Alt+Up / Alt+Down on a folder moves it.
+- **Deleting** a link happens at once, with **Undo** in the message that appears (no "are you sure?" box).
+- **Frosted glass** over the photo: bright photos are dimmed so text stays readable. With "reduce transparency" turned on in your system settings, the panes turn solid.
 - **To-do** and **Notes** with tabs and formatting, as in the extension.
 - **Import / Export** the same `bookmarks.json` file as the extension.
 - **On a phone:** open the site and choose *Add to Home screen*. On Android it then shows up in the **Share** menu: share a page to Bookmarks and the Add link panel opens with it filled in.

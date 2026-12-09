@@ -34,6 +34,22 @@ const DEFAULT_ZONES = [
   { label: 'Israel', tz: 'Asia/Jerusalem' },
 ];
 
+// How bright the photo is (0 dark, 1 white), from a tiny copy of it. Bright photos get a darker veil (--dim)
+// so frosted panes and their text keep enough contrast.
+function dimFor(img) {
+  try {
+    const c = document.createElement('canvas');
+    c.width = 32; c.height = 18;
+    const x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(img, 0, 0, 32, 18);
+    const d = x.getImageData(0, 0, 32, 18).data;
+    let sum = 0;
+    for (let k = 0; k < d.length; k += 4) sum += (0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]) / 255;
+    const lum = sum / (d.length / 4);
+    document.documentElement.style.setProperty('--dim', Math.min(0.4, Math.max(0, (lum - 0.3) * 0.9)).toFixed(2));
+  } catch {} // can't read it: keep the default veil
+}
+
 // Slideshow state lives above the views, since the photo sits behind all of them.
 // Interval and pause are this device's own (localStorage), like in the extension.
 export function useSlideshow() {
@@ -41,7 +57,8 @@ export function useSlideshow() {
   const [opts, setOpts] = useState({ interval: 60, paused: false });
   const go = i => {
     const n = (i + PHOTOS.length) % PHOTOS.length, img = new Image();
-    img.onload = () => setLayers(l => (l.on === 'a' ? { ...l, b: PHOTOS[n].url, on: 'b', i: n } : { ...l, a: PHOTOS[n].url, on: 'a', i: n }));
+    img.crossOrigin = 'anonymous'; // Unsplash allows it, so the photo's brightness can be read below
+    img.onload = () => { dimFor(img); setLayers(l => (l.on === 'a' ? { ...l, b: PHOTOS[n].url, on: 'b', i: n } : { ...l, a: PHOTOS[n].url, on: 'a', i: n })); };
     img.onerror = () => go(n + 1);
     img.src = PHOTOS[n].url;
   };
@@ -168,7 +185,7 @@ export default function Home({ data, update, show, top, track, forget, toast }) 
         <form className="home-settings" id="homeSettings" data-panel onSubmit={e => { e.preventDefault(); setSettings(false); }}>
           <div className="hs-col">
             <strong>Home</strong>
-            <label>Your name <span className="opt">shown in the greeting</span>
+            <label><span className="lbl">Your name <span className="opt">shown in the greeting</span></span>
               <input autoComplete="off" maxLength={40} placeholder="e.g. Lakshay" defaultValue={data.name}
                 onBlur={e => e.target.value.trim() !== data.name && update(() => ({ name: e.target.value.trim() }))} />
             </label>

@@ -6,7 +6,7 @@ export const metadata = {
   icons: { icon: '/icon.png', apple: '/icon.png' },
   appleWebApp: { capable: true, title: 'Bookmarks', statusBarStyle: 'black-translucent' },
 };
-export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#11151c' };
+export const viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#11151c', colorScheme: 'dark' };
 
 export default function RootLayout({ children }) {
   return (
