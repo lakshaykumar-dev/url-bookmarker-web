@@ -128,7 +128,6 @@ export default function Notes({ data, update, toast }) {
   const deleteTab = t => {
     flush();
     if (tabs.length < 2) return;
-    if ((t.body || '').trim() && !confirm(`Delete the tab "${(t.title || '').trim() || 'Untitled'}" and its text?`)) return;
     const before = data.notes, i = tabs.indexOf(t);
     if (tabId === t.id) setTab(n.id, (tabs[i + 1] || tabs[i - 1]).id);
     commit(n.id, d => ({ ...d, tabs: d.tabs.filter(x => x.id !== t.id) }));
@@ -137,8 +136,6 @@ export default function Notes({ data, update, toast }) {
   const deleteNote = () => {
     clearTimeout(timer.current);
     if (n.id === draft?.id) { setDraft(null); setNoteId(null); return; }
-    const count = tabs.length;
-    if (!confirm(`Delete "${(n.title || '').trim() || 'Untitled'}"${count > 1 ? ` and all ${count} tabs` : ''}?`)) return;
     const before = data.notes;
     loaded.current = { id: null };
     update(s => ({ notes: s.notes.filter(x => x.id !== n.id) }));
@@ -177,26 +174,26 @@ export default function Notes({ data, update, toast }) {
 
   return (
     <section className="wrap notes">
-      <div className="heading">
-        <h2>Notes</h2>
-        <span className="pill">{plural(notes.length, 'note')}</span>
-        <div className="folder-actions">
-          <button className="btn small primary-btn" title="New note" onClick={newNote}><I n="plus" /><span>New note</span></button>
+      <div className="page-head">
+        <h1>Notes</h1>
+        <span className="sub">{plural(notes.length, 'note')}</span>
+        <div className="tools">
+          <button className="btn small primary" onClick={newNote}><I n="plus" /><span>New note</span></button>
         </div>
       </div>
       {n ? (
         <div className="notes-body">
-          <div className="note-list" aria-label="Notes">
+          <nav className="note-list" aria-label="Notes">
             {notes.map(x => {
               const title = (x.title || '').trim() || 'Untitled', count = tabsOf(x).length;
               return (
-                <button key={x.id} className={`note-item${x.id === n.id ? ' active' : ''}`} title={`${title}\nEdited ${when(x.updated)}`} onClick={() => open(x.id)}>
+                <button key={x.id} className="note-item" aria-current={x.id === n.id ? 'true' : undefined} title={`${title}\nEdited ${when(x.updated)}`} onClick={() => open(x.id)}>
                   <I n="note" /><strong>{title}</strong>
                   {count > 1 && <span className="count" title={plural(count, 'tab')}>{count}</span>}
                 </button>
               );
             })}
-          </div>
+          </nav>
           <div className="note-editor" ref={edRef} onBlur={e => !e.currentTarget.contains(e.relatedTarget) && flush()}>
             <input ref={titleRef} className="note-title" placeholder="Title" aria-label="Note title" autoComplete="off" maxLength={200}
               onInput={onInput} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); textRef.current.focus(); } }} />
@@ -213,13 +210,13 @@ export default function Notes({ data, update, toast }) {
                       onClick={() => (t.id === tabId ? setRenaming(t.id) : (flush(), setTab(n.id, t.id)))}
                       onDoubleClick={() => setRenaming(t.id)}>{(t.title || '').trim() || 'Untitled'}</button>
                   )}
-                  {tabs.length > 1 && <button type="button" className="tab-x" title="Delete tab" onClick={() => deleteTab(t)}><I n="x" /></button>}
+                  {tabs.length > 1 && <button type="button" className="icon-btn tab-x" title="Delete tab" aria-label={`Delete tab ${(t.title || '').trim() || 'Untitled'}`} onClick={() => deleteTab(t)}><I n="x" /></button>}
                 </div>
               ))}
-              <button type="button" className="tab-add" title="New tab" onClick={addTab}><I n="plus" /></button>
+              <button type="button" className="icon-btn tab-add" title="New tab" aria-label="New tab" onClick={addTab}><I n="plus" /></button>
             </div>
             <div className="note-tools" role="toolbar" aria-label="Formatting" onMouseDown={e => e.preventDefault()}>
-              {TOOLS.map((t, i) => (t ? <button key={t[0]} type="button" title={t[2]} onClick={() => tool(t[0])}>{t[1]}</button> : <span key={i} className="sep" />))}
+              {TOOLS.map((t, i) => (t ? <button key={t[0]} type="button" title={t[2]} aria-label={t[2]} onClick={() => tool(t[0])}>{t[1]}</button> : <span key={i} className="sep" />))}
             </div>
             <div ref={textRef} id="noteText" className="note-text" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true"
               aria-label="Note text" data-placeholder="Start writing…" onInput={onInput}
@@ -236,10 +233,10 @@ export default function Notes({ data, update, toast }) {
                 if (li && e.clientX < li.getBoundingClientRect().left) { li.classList.toggle('checked'); onInput(); }
               }} />
             <div className="note-foot">
-              <span>{saved}</span>
-              <span style={{ display: 'flex', gap: 8 }}>
+              <span aria-live="polite">{saved}</span>
+              <span className="row">
                 <button className="btn small" title="Copy this page with its formatting" onClick={copy}><I n="copy" /><span>Copy</span></button>
-                <button className="btn small danger" title="Delete note" onClick={deleteNote}><I n="trash" /><span>Delete</span></button>
+                <button className="btn small danger" onClick={deleteNote}><I n="trash" /><span>Delete note</span></button>
               </span>
             </div>
           </div>
@@ -249,7 +246,7 @@ export default function Notes({ data, update, toast }) {
           <div className="circle"><I n="note" /></div>
           <strong>No notes yet</strong>
           <span>Notes you write here sync to the extension and your other devices too.</span>
-          <button className="btn small primary-btn" onClick={newNote}><I n="plus" /><span>New note</span></button>
+          <button className="btn primary" onClick={newNote}><I n="plus" /><span>New note</span></button>
         </div>
       )}
     </section>

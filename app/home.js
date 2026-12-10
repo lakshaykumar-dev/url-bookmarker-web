@@ -1,10 +1,10 @@
 'use client';
-// Home: photo slideshow behind every view, greeting, clock, Google search, frequently used, world clocks.
+// Home: greeting and time, Frequently used, recently saved, world clocks, and one framed photo on wide screens.
 import { useEffect, useState } from 'react';
 import { I } from '../lib/icons';
 import { Favicon, host, safeHref } from './favicon';
 
-// Built-in photos from Unsplash collection 1263731 (the extension's list).
+// Built-in photos from Unsplash collection 1263731 (the extension's list). Loaded at frame size, not full screen.
 const PHOTOS = [
   ['photo-1581701561598-d78d4f564829', 'ocean-waves-crashing-on-shore-G_Llmg7o8eo'],
   ['photo-1481018592018-a0ba374d1e4f', 'a-large-building-on-a-foggy-night-eiOCOsKjgDE'],
@@ -25,7 +25,7 @@ const PHOTOS = [
   ['photo-1572287017457-c81dffd012df', 'photo-of-white-trees-nzRw_dPajGc'],
   ['photo-1549146050-a0586b6e6c81', 'aerial-photography-of-snow-covered-pine-trees-during-daytime-slBgGBQvso8'],
 ].map(([id, slug]) => ({
-  url: `https://images.unsplash.com/${id}?auto=format&fit=crop&crop=entropy&w=2400&h=1350&q=80`,
+  url: `https://images.unsplash.com/${id}?auto=format&fit=crop&crop=entropy&w=720&h=900&q=75`,
   page: `https://unsplash.com/photos/${slug}?utm_source=url_bookmarker&utm_medium=referral`,
 }));
 const DEFAULT_ZONES = [
@@ -34,56 +34,24 @@ const DEFAULT_ZONES = [
   { label: 'Israel', tz: 'Asia/Jerusalem' },
 ];
 
-// How bright the photo is (0 dark, 1 white), from a tiny copy of it. Bright photos get a darker veil (--dim)
-// so frosted panes and their text keep enough contrast.
-function dimFor(img) {
-  try {
-    const c = document.createElement('canvas');
-    c.width = 32; c.height = 18;
-    const x = c.getContext('2d', { willReadFrequently: true });
-    x.drawImage(img, 0, 0, 32, 18);
-    const d = x.getImageData(0, 0, 32, 18).data;
-    let sum = 0;
-    for (let k = 0; k < d.length; k += 4) sum += (0.2126 * d[k] + 0.7152 * d[k + 1] + 0.0722 * d[k + 2]) / 255;
-    const lum = sum / (d.length / 4);
-    document.documentElement.style.setProperty('--dim', Math.min(0.4, Math.max(0, (lum - 0.3) * 0.9)).toFixed(2));
-  } catch {} // can't read it: keep the default veil
-}
-
-// Slideshow state lives above the views, since the photo sits behind all of them.
-// Interval and pause are this device's own (localStorage), like in the extension.
-export function useSlideshow() {
-  const [layers, setLayers] = useState({ a: '', b: '', on: 'a', i: -1 });
+// The photo frame only exists on wide screens, so phones never download it. Interval and pause are this device's own.
+// With reduced motion on, it starts paused (no picture changing by itself) unless you un-pause it.
+function useSlideshow() {
+  const [i, setI] = useState(-1);
   const [opts, setOpts] = useState({ interval: 60, paused: false });
-  const go = i => {
-    const n = (i + PHOTOS.length) % PHOTOS.length, img = new Image();
-    img.crossOrigin = 'anonymous'; // Unsplash allows it, so the photo's brightness can be read below
-    img.onload = () => { dimFor(img); setLayers(l => (l.on === 'a' ? { ...l, b: PHOTOS[n].url, on: 'b', i: n } : { ...l, a: PHOTOS[n].url, on: 'a', i: n })); };
-    img.onerror = () => go(n + 1);
-    img.src = PHOTOS[n].url;
-  };
   useEffect(() => {
-    try { setOpts(o => ({ ...o, ...JSON.parse(localStorage.getItem('slideshow') || '{}') })); } catch {}
-    go(Math.floor(Math.random() * PHOTOS.length));
+    if (!matchMedia('(min-width: 1101px)').matches) return;
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    try { setOpts(o => ({ ...o, paused: still, ...JSON.parse(localStorage.getItem('slideshow') || '{}') })); } catch {}
+    setI(Math.floor(Math.random() * PHOTOS.length));
   }, []);
   useEffect(() => {
-    if (opts.paused || layers.i < 0) return;
-    const t = setTimeout(() => (document.hidden ? setLayers(l => ({ ...l })) : go(layers.i + 1)), opts.interval * 1000);
+    if (opts.paused || i < 0) return;
+    const t = setTimeout(() => !document.hidden && setI(n => (n + 1) % PHOTOS.length), opts.interval * 1000);
     return () => clearTimeout(t);
-  }, [layers, opts]);
+  }, [i, opts]);
   const setOpt = patch => setOpts(o => { const n = { ...o, ...patch }; localStorage.setItem('slideshow', JSON.stringify(n)); return n; });
-  return { layers, opts, setOpt, prev: () => go(layers.i - 1), next: () => go(layers.i + 1), credit: PHOTOS[layers.i]?.page };
-}
-
-export function PhotoBg({ show }) {
-  const { a, b, on } = show.layers;
-  return (
-    <div className="page-bg" aria-hidden="true">
-      <div className={`bg${on === 'a' && a ? ' on' : ''}`} style={{ backgroundImage: a && `url("${a}")` }} />
-      <div className={`bg${on === 'b' && b ? ' on' : ''}`} style={{ backgroundImage: b && `url("${b}")` }} />
-      <div className="shade" />
-    </div>
-  );
+  return { photo: PHOTOS[i], opts, setOpt, prev: () => setI(n => (n - 1 + PHOTOS.length) % PHOTOS.length), next: () => setI(n => (n + 1) % PHOTOS.length) };
 }
 
 // ---------- Clocks ----------
@@ -107,43 +75,63 @@ function zoneInfo(tz) {
 const validTz = tz => { try { fmt(tz); return true; } catch { return false; } };
 const cityOf = tz => tz.split('/').pop().replace(/_/g, ' ');
 
-export default function Home({ data, update, show, top, track, forget, toast }) {
+export default function Home({ data, update, top, track, forget, toast, openAdd, openImport, loaded, children }) {
   const [now, setNow] = useState(null);
   const [settings, setSettings] = useState(false);
   const [tzInput, setTzInput] = useState('');
-  useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
+  const show = useSlideshow();
+  // The time shows minutes, so checking every 15 s is plenty.
+  useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    if (!settings) return;
+    const key = e => e.key === 'Escape' && setSettings(false);
+    const down = e => !e.target.closest('[data-panel], [data-panel-btn]') && setSettings(false);
+    document.addEventListener('keydown', key);
+    document.addEventListener('pointerdown', down);
+    return () => { document.removeEventListener('keydown', key); document.removeEventListener('pointerdown', down); };
+  }, [settings]);
   const zones = (Array.isArray(data.zones) ? data.zones : DEFAULT_ZONES).filter(z => z && validTz(z.tz));
   const saveZones = list => update(() => ({ zones: list }));
-  const allZones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
+  const allZones = settings && typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
   const addZone = () => {
     const q = tzInput.trim().toLowerCase().replace(/ /g, '_');
     if (!q) return;
     const tz = allZones.find(z => z.toLowerCase() === q) || allZones.find(z => cityOf(z).toLowerCase().replace(/ /g, '_') === q);
-    if (!tz) return toast('Pick a time zone from the list, e.g. Europe/London');
+    if (!tz) return toast('Pick a time zone from the list, for example Europe/London');
     if (zones.some(z => z.tz === tz)) return toast(`${cityOf(tz)} is already there`);
     saveZones([...zones, { label: cityOf(tz), tz }]);
     setTzInput('');
   };
 
   if (!now) return <section className="home" />;
-  const [hm, ampm] = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).split(' ');
   const hr = now.getHours();
   const greet = (hr < 5 ? 'Good night' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening') + (data.name ? `, ${data.name}` : '');
+  const others = zones.map(z => [z, zoneInfo(z.tz)]).filter(([, i]) => i.offset !== 'Same as you');
+  const empty = loaded && !data.bookmarks.length;
 
   return (
-    <section className="home">
-      <div className="home-content">
-        <div className="greet">{greet}</div>
-        <div className="big-time">{hm} <span>{ampm}</span></div>
-        <div className="big-date">{now.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-        <form className="web-search" action="https://www.google.com/search" method="get" target="_blank" role="search"
-          onSubmit={e => setTimeout(() => e.target.reset())}>
-          <I n="search" />
-          <input name="q" type="search" autoComplete="off" placeholder="Search Google" aria-label="Search Google" required />
-        </form>
+    <div className="home">
+      <div className="home-main">
+        <div className="hello">
+          <h1>{greet}</h1>
+          <div className="when"><b>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</b><span>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
+          <button className="btn small ghost" data-panel-btn aria-expanded={settings} onClick={() => setSettings(s => !s)}><I n="sliders" /><span>Customize</span></button>
+        </div>
+
+        {empty && (
+          <section className="start">
+            <h2>Save your first link</h2>
+            <p>Paste any web address and Bookmarks reads its title for you. On Android, install the app and choose <b>Share → Bookmarks</b> in any app. Already using the URL Bookmarker extension? Sign in with the same account and your links appear here, or import its .json export.</p>
+            <div className="row">
+              <button className="btn primary" onClick={openAdd}><I n="plus" /><span>Add link</span></button>
+              <button className="btn" onClick={openImport}><I n="upload" /><span>Import a .json file</span></button>
+            </div>
+          </section>
+        )}
+
         {!!top.length && (
-          <div className="frequent">
-            <div className="fq-label">Frequently used</div>
+          <section className="section">
+            <h2>Frequently used <small>on this device</small></h2>
             <div className="fq-list">
               {top.map(b => {
                 const name = b.title || host(b.url);
@@ -153,73 +141,83 @@ export default function Home({ data, update, show, top, track, forget, toast }) 
                       <span className="fq-icon"><Favicon url={b.url} icon={b.icon} /></span>
                       <span className="fq-name">{name}</span>
                     </a>
-                    <button className="fq-x" type="button" title="Remove from Frequently used" onClick={() => forget(b.url, name)}><I n="x" /></button>
+                    <button className="icon-btn fq-x" type="button" aria-label={`Remove ${name} from Frequently used`} title="Remove from Frequently used" onClick={() => forget(b.url, name)}><I n="x" /></button>
                   </div>
                 );
               })}
             </div>
-          </div>
+          </section>
         )}
-        <div className="zones">
-          {zones.map(z => [z, zoneInfo(z.tz)]).filter(([, i]) => i.offset !== 'Same as you').map(([z, info]) => (
-            <div className="zone" key={z.tz}>
-              <div className="zone-top"><span>{z.label}</span><span className="abbr">{info.abbr}</span></div>
-              <div className="zone-time">{info.time}</div>
-              <div className="zone-meta">{info.day} · {info.offset}</div>
-            </div>
-          ))}
-        </div>
+
+        {children}
+
+        {!!others.length && (
+          <section className="section">
+            <h2>World clocks</h2>
+            <ul className="zones">
+              {others.map(([z, info]) => (
+                <li key={z.tz}>
+                  <span className="z-name">{z.label} · {info.abbr}</span>
+                  <span className="z-time">{info.time}</span>
+                  <span className="z-meta">{info.day} · {info.offset}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
-      <div className="home-bar">
-        <a className="credit" href={show.credit} target="_blank" rel="noopener">Photo on Unsplash</a>
-        <div className="home-tools">
-          <span className="dev-credit">Developed by Lakshay</span>
-          <button className="glass-btn" title="Previous photo" onClick={show.prev}><I n="left" /></button>
-          <button className="glass-btn" title={show.opts.paused ? 'Resume slideshow' : 'Pause slideshow'} aria-pressed={show.opts.paused}
-            onClick={() => show.setOpt({ paused: !show.opts.paused })}><I n={show.opts.paused ? 'play' : 'pause'} /></button>
-          <button className="glass-btn" title="Next photo" onClick={show.next}><I n="right" /></button>
-          <button className="glass-btn" title="Home settings" data-panel-btn onClick={() => setSettings(s => !s)}><I n="sliders" /></button>
-        </div>
-      </div>
+
+      {show.photo && (
+        <figure className="picture">
+          <div className="frame"><img key={show.photo.url} src={show.photo.url} alt="" decoding="async" /></div>
+          <figcaption>
+            <a href={show.photo.page} target="_blank" rel="noopener">Photo on Unsplash</a>
+            <span className="tools">
+              <button className="icon-btn" aria-label="Previous photo" title="Previous photo" onClick={show.prev}><I n="left" /></button>
+              <button className="icon-btn" aria-label={show.opts.paused ? 'Resume slideshow' : 'Pause slideshow'} title={show.opts.paused ? 'Resume slideshow' : 'Pause slideshow'}
+                aria-pressed={show.opts.paused} onClick={() => show.setOpt({ paused: !show.opts.paused })}><I n={show.opts.paused ? 'play' : 'pause'} /></button>
+              <button className="icon-btn" aria-label="Next photo" title="Next photo" onClick={show.next}><I n="right" /></button>
+            </span>
+          </figcaption>
+        </figure>
+      )}
+
       {settings && (
-        <form className="home-settings" id="homeSettings" data-panel onSubmit={e => { e.preventDefault(); setSettings(false); }}>
-          <div className="hs-col">
-            <strong>Home</strong>
-            <label><span className="lbl">Your name <span className="opt">shown in the greeting</span></span>
+        <form className="panel wide" data-panel aria-labelledby="hs-h" onSubmit={e => { e.preventDefault(); setSettings(false); }}>
+          <div className="col">
+            <h2 id="hs-h" style={{ fontSize: 'var(--t4)' }}>Customize Home</h2>
+            <label className="field"><span className="lbl">Your name <span className="opt">shown in the greeting</span></span>
               <input autoComplete="off" maxLength={40} placeholder="e.g. Lakshay" defaultValue={data.name}
                 onBlur={e => e.target.value.trim() !== data.name && update(() => ({ name: e.target.value.trim() }))} />
             </label>
-            <div className="hs-zones">
-              <span className="hs-title">World clocks <span className="opt">changes apply at once</span></span>
-              <ul id="hsZones">
-                {zones.map((z, i) => (
-                  <li key={z.tz}>
-                    <input defaultValue={z.label} maxLength={30} title={z.tz} aria-label={`Name for ${z.tz}`}
-                      onBlur={e => e.target.value.trim() !== z.label && saveZones(zones.map((x, j) => (j === i ? { ...x, label: e.target.value.trim() || cityOf(x.tz) } : x)))} />
-                    <span className="tz">{zoneInfo(z.tz).abbr}</span>
-                    <button type="button" className="icon-btn danger" title={`Remove ${z.label}`} onClick={() => saveZones(zones.filter((_, j) => j !== i))}><I n="trash" /></button>
-                  </li>
-                ))}
-              </ul>
-              <div className="hs-add">
-                <input list="tzList" autoComplete="off" placeholder="Add a city, e.g. London" aria-label="Add a time zone" value={tzInput}
-                  onChange={e => setTzInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addZone(); } }} />
-                <button className="btn small" type="button" onClick={addZone}>Add</button>
-              </div>
-              <datalist id="tzList">{allZones.map(tz => <option key={tz} value={tz} />)}</datalist>
-            </div>
-          </div>
-          <div className="hs-col">
-            <strong>Slideshow</strong>
-            <label>Change photo every
+            <label className="field">Change the photo every
               <select value={show.opts.interval} onChange={e => show.setOpt({ interval: Number(e.target.value) })}>
                 {[[15, '15 seconds'], [30, '30 seconds'], [60, '1 minute'], [300, '5 minutes'], [900, '15 minutes'], [3600, '1 hour']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </label>
-            <button className="btn small primary-btn" type="submit">Done</button>
+          </div>
+          <div className="col">
+            <span className="lbl" style={{ fontWeight: 600 }}>World clocks <span className="opt">changes apply at once</span></span>
+            <ul className="zone-list">
+              {zones.map((z, i) => (
+                <li key={z.tz} className="field">
+                  <input defaultValue={z.label} maxLength={30} title={z.tz} aria-label={`Name for ${z.tz}`}
+                    onBlur={e => e.target.value.trim() !== z.label && saveZones(zones.map((x, j) => (j === i ? { ...x, label: e.target.value.trim() || cityOf(x.tz) } : x)))} />
+                  <span className="tz">{zoneInfo(z.tz).abbr}</span>
+                  <button type="button" className="icon-btn danger" aria-label={`Remove ${z.label}`} title={`Remove ${z.label}`} onClick={() => saveZones(zones.filter((_, j) => j !== i))}><I n="trash" /></button>
+                </li>
+              ))}
+            </ul>
+            <div className="zone-add field">
+              <input list="tzList" autoComplete="off" placeholder="Add a city, e.g. London" aria-label="Add a time zone" value={tzInput}
+                onChange={e => setTzInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addZone(); } }} />
+              <button className="btn" type="button" onClick={addZone}>Add</button>
+            </div>
+            <datalist id="tzList">{allZones.map(tz => <option key={tz} value={tz} />)}</datalist>
+            <div className="panel-buttons"><button className="btn primary" type="submit">Done</button></div>
           </div>
         </form>
       )}
-    </section>
+    </div>
   );
 }

@@ -8,7 +8,7 @@ import { I } from '../lib/icons';
 function Password(props) {
   const [shown, setShown] = useState(false);
   return (
-    <span className="pw">
+    <span className="input-wrap pw">
       <input {...props} type={shown ? 'text' : 'password'} minLength={6} required />
       <button type="button" className="pw-eye" onClick={() => setShown(s => !s)} aria-label={shown ? 'Hide password' : 'Show password'} title={shown ? 'Hide password' : 'Show password'}>
         <I n={shown ? 'eye-off' : 'eye'} />
@@ -17,29 +17,34 @@ function Password(props) {
   );
 }
 
+// Supabase's messages, in plain words.
+const plain = m => /invalid login credentials/i.test(m) ? 'That email and password don’t match. Check them, or reset your password.'
+  : /rate limit/i.test(m) ? 'Too many emails were sent in the last hour. Wait a while and try again.'
+  : /failed to fetch/i.test(m) ? 'Couldn’t reach the server. Check your connection and try again.'
+  : /already registered/i.test(m) ? 'There’s already an account with that email. Sign in instead.'
+  : /token has expired|invalid/i.test(m) ? 'That code didn’t work. It may have expired: send a new one.'
+  : m;
+
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [newPw, setNewPw] = useState('');
   const [pending, setPending] = useState(null); // 'signup' | 'reset' while waiting for the emailed code
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(null); // which button is working
   const [note, setNote] = useState('');
   const [hint, setHint] = useState('');
 
-  const step = async fn => {
-    setNote(''); setBusy(true);
-    try { await fn(); } catch (e) {
-      const m = e.message || String(e);
-      setNote(/rate limit/i.test(m) ? 'Too many emails were sent in the last hour. Wait a while and try again.' : m === 'Failed to fetch' ? "Couldn't reach the server. Check your connection." : m);
-    } finally { setBusy(false); }
+  const step = async (which, fn) => {
+    setNote(''); setBusy(which);
+    try { await fn(); } catch (e) { setNote(plain(e.message || String(e))); } finally { setBusy(null); }
   };
   const ok = ({ error, data }) => { if (error) throw error; return data; };
 
   const submit = e => {
     e.preventDefault();
-    if (!pending) return step(async () => ok(await supabase.auth.signInWithPassword({ email: email.trim(), password })));
-    step(async () => {
+    if (!pending) return step('main', async () => ok(await supabase.auth.signInWithPassword({ email: email.trim(), password })));
+    step('main', async () => {
       const token = code.trim(), mail = email.trim();
       if (pending === 'signup') {
         // 'email' is the current type for a sign-up code; older Supabase versions only know 'signup'.
@@ -54,7 +59,7 @@ export default function Login() {
   };
   const signUp = e => {
     if (!e.target.form.reportValidity()) return;
-    step(async () => {
+    step('signup', async () => {
       const d = ok(await supabase.auth.signUp({ email: email.trim(), password }));
       if (d.session) return; // email confirmation is off in Supabase
       setPending('signup'); setCode(''); setPassword('');
@@ -62,52 +67,56 @@ export default function Login() {
     });
   };
   const forgot = () => {
-    if (!email.trim()) return setNote('Enter your email first.');
-    step(async () => {
+    if (!email.trim()) return setNote('Enter your email first, then choose Forgot password.');
+    step('forgot', async () => {
       ok(await supabase.auth.resetPasswordForEmail(email.trim()));
       setPending('reset'); setCode(''); setNewPw('');
       setHint(`If ${email.trim()} has an account, we emailed it a code. Enter it and choose a new password.`);
     });
   };
-  const resend = () => step(async () => {
+  const resend = () => step('resend', async () => {
     if (pending === 'reset') ok(await supabase.auth.resetPasswordForEmail(email.trim()));
     else ok(await supabase.auth.resend({ type: 'signup', email: email.trim() }));
     setHint(`New code sent to ${email.trim()}.`);
   });
+  const mainLabel = pending === 'reset' ? 'Save password' : pending ? 'Confirm' : 'Sign in';
+  const working = { 'Sign in': 'Signing in…', Confirm: 'Confirming…', 'Save password': 'Saving…' }[mainLabel];
 
   return (
     <main className="login">
-      <form className={`home-settings sync-panel${busy ? ' busy' : ''}`} onSubmit={submit}>
-        <div className="brand"><img src="/icon.png" alt="" /><span>Bookmarks<small>Developed by Lakshay</small></span></div>
-        <strong>{pending ? 'Check your email' : 'Sign in'}</strong>
-        <p className="hint">{pending ? hint : 'Use the same account as the URL Bookmarker extension. Your links, to-dos and notes are here on any device.'}</p>
+      <form className="login-card" onSubmit={submit} aria-busy={!!busy}>
+        <div className="brand"><img src="/icon-192.png" alt="" /><span className="brand-name"><b>Bookmarks</b><small>Developed by Lakshay</small></span></div>
+        <div style={{ display: 'grid', gap: 6 }}>
+          <h1>{pending ? 'Check your email' : 'Sign in'}</h1>
+          <p>{pending ? hint : 'Your links, to-dos and notes on any device. Already use the URL Bookmarker extension? Use the same account.'}</p>
+        </div>
         {!pending ? (
-          <div className="acct-fields">
-            <label>Email <input type="email" autoComplete="username" spellCheck="false" required value={email} onChange={e => setEmail(e.target.value)} /></label>
-            <label><span className="lbl">Password <span className="opt">at least 6 characters</span></span>
+          <div className="fields">
+            <label className="field">Email <input type="email" autoComplete="username" spellCheck="false" required value={email} onChange={e => setEmail(e.target.value)} /></label>
+            <label className="field"><span className="lbl">Password <span className="opt">at least 6 characters</span></span>
               <Password autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} />
             </label>
-            <button className="link-btn" type="button" onClick={forgot}>Forgot password?</button>
+            <button className="link-btn" style={{ justifySelf: 'start' }} type="button" onClick={forgot} disabled={!!busy}>{busy === 'forgot' ? 'Sending a code…' : 'Forgot password?'}</button>
           </div>
         ) : (
-          <div className="acct-fields">
-            <label>Code from the email
+          <div className="fields">
+            <label className="field">Code from the email
               <input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" maxLength={10} required autoFocus value={code} onChange={e => setCode(e.target.value)} />
             </label>
             {pending === 'reset' && (
-              <label><span className="lbl">New password <span className="opt">at least 6 characters</span></span>
+              <label className="field"><span className="lbl">New password <span className="opt">at least 6 characters</span></span>
                 <Password autoComplete="new-password" value={newPw} onChange={e => setNewPw(e.target.value)} />
               </label>
             )}
-            <button className="link-btn" type="button" onClick={resend}>Send a new code</button>
+            <button className="link-btn" style={{ justifySelf: 'start' }} type="button" onClick={resend} disabled={!!busy}>{busy === 'resend' ? 'Sending…' : 'Send a new code'}</button>
           </div>
         )}
-        <p className="note">{note}</p>
-        <div className="sync-buttons">
+        <p className="note" role="alert">{note}</p>
+        <div className="buttons">
           {pending
-            ? <button className="btn small" type="button" onClick={() => { setPending(null); setNote(''); }}>Back</button>
-            : <button className="btn small" type="button" onClick={signUp}>Create account</button>}
-          <button className="btn small primary-btn" type="submit">{pending === 'reset' ? 'Save password' : pending ? 'Confirm' : 'Sign in'}</button>
+            ? <button className="btn" type="button" onClick={() => { setPending(null); setNote(''); }}>Back</button>
+            : <button className="btn" type="button" onClick={signUp} disabled={!!busy}>{busy === 'signup' ? 'Creating…' : 'Create account'}</button>}
+          <button className={`btn primary${busy === 'main' ? ' busy' : ''}`} type="submit" disabled={!!busy}>{busy === 'main' ? working : mainLabel}</button>
         </div>
       </form>
     </main>

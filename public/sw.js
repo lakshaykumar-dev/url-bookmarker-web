@@ -1,6 +1,6 @@
 // Service worker: lets the installed app open without a connection. Your links come from this
 // device's saved copy (localStorage) and sync once you're back online.
-const CACHE = 'bookmarks-v1';
+const CACHE = 'bookmarks-v2';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/', '/icon.png', '/icon-192.png'])).then(() => self.skipWaiting()));
@@ -20,7 +20,8 @@ self.addEventListener('fetch', e => {
     return;
   }
   // Built files have the hash in their name, so a saved copy is always right. Photos and site icons rarely change.
-  // ponytail: photos and icons are cached without a limit (about 20 photos); add a cap if that grows.
+  // Cross-site photos and icons load as <img>, which gives "opaque" responses that put() skips, so in practice
+  // only this site's own files are kept. ponytail: caching opaque ones needs a size cap (Chrome counts each as MBs).
   const keep = (url.origin === location.origin && (url.pathname.startsWith('/_next/static/') || /^\/(icon|apple-touch)/.test(url.pathname)))
     || url.hostname === 'images.unsplash.com' || (url.hostname === 'www.google.com' && url.pathname.startsWith('/s2/favicons'));
   if (keep) e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => put(req, res))));
