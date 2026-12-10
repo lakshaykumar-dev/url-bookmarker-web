@@ -12,7 +12,9 @@ export function Favicon({ url, icon }) {
   const srcs = [icon?.startsWith('http') && icon, web && `https://www.google.com/s2/favicons?domain=${u.hostname}&sz=64`,
     web && `${u.origin}/favicon.ico`].filter(Boolean);
   const [i, setI] = useState(0);
-  if (i < srcs.length) return <img className="favimg" alt="" src={srcs[i]} onError={() => setI(i + 1)} />;
+  // Google answers sites it doesn't know with a 16px grey globe instead of an error: skip that like an error.
+  const globe = e => { if (srcs[i].includes('/s2/favicons') && e.currentTarget.naturalWidth <= 16) setI(i + 1); };
+  if (i < srcs.length) return <img className="favimg" alt="" src={srcs[i]} onLoad={globe} onError={() => setI(i + 1)} />;
   const name = u?.hostname.replace(/^www\./, '') || '?';
   const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 0);
   return <span className="favimg letter" style={{ background: `hsl(${hue} 60% 92%)`, color: `hsl(${hue} 55% 35%)` }}>{name[0].toUpperCase()}</span>;

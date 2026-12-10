@@ -103,7 +103,7 @@ function App({ user, show }) {
     const shared = p.get('url') || (p.get('text') || '').match(/https?:\/\/\S+/)?.[0];
     if (p.has('add') && !shared) { setPanel('add'); history.replaceState(null, '', '/'); }
     if (shared) {
-      setAdding({ url: shared, title: p.get('title') || '', folder: '' });
+      setAdding({ url: shared, title: p.get('title') || '', folder: ref.current.folders[0] || '', newFolder: !ref.current.folders.length });
       setPanel('add');
       history.replaceState(null, '', '/');
     }
@@ -144,46 +144,56 @@ function App({ user, show }) {
 
   // ---------- Add a link ----------
   const openAdd = () => {
-    setAdding({ url: '', title: '', folder: folders.includes(view) ? view : folders[0] || 'Unsorted' });
+    setAdding({ url: '', title: '', folder: folders.includes(view) ? view : folders[0] || '', newFolder: !folders.length });
     setPanel(p => (p === 'add' ? null : 'add'));
   };
-  // Page title from our server (a browser can't read other sites' pages).
-  // The title, null if the page has none, or undefined if it couldn't be asked (offline, signed out, server error).
-  const fetchTitle = async url => {
+  // Page title and icon, read by our server (a browser can't read other sites' pages).
+  // { title, icon } (either may be null), or undefined if it couldn't be asked (offline, signed out, server error).
+  const fetchPage = async url => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const r = await fetch(`/api/title?url=${encodeURIComponent(url)}`, { headers: { authorization: `Bearer ${session?.access_token}` } });
       if (r.status === 401 || r.status >= 500) return undefined;
-      return (await r.json()).title || null;
+      const j = await r.json();
+      return { title: j.title || null, icon: j.icon || null };
     } catch { return undefined; }
   };
-  // Links saved without a real title (it's just the address, e.g. "prompt-by-lakshay.vercel.app") get the
-  // page's title, once per session after the first sync, 4 at a time. Addresses already tried on this device
-  // are remembered, so a page without a title isn't asked again on every visit.
+  // Links whose title is only their address, or that have no icon saved, get the page's title and icon:
+  // once per session after the first sync, 4 at a time. Addresses already tried on this device are remembered,
+  // so a page without either isn't asked again on every visit. The changes sync to the extension too.
   const fixRan = useRef(false);
   useEffect(() => {
     if (!status.at || fixRan.current) return;
     fixRan.current = true;
     let tried = {};
-    try { tried = JSON.parse(localStorage.getItem('titleTried') || '{}'); } catch {}
-    const todo = [...new Set(ref.current.bookmarks.filter(b => needsTitle(b) && !tried[b.url]).map(b => b.url))];
+    try { tried = JSON.parse(localStorage.getItem('pageTried') || '{}'); } catch {}
+    const wants = b => /^https?:/i.test(b.url) && (needsTitle(b) || !b.icon);
+    const todo = [...new Set(ref.current.bookmarks.filter(b => wants(b) && !tried[b.url]).map(b => b.url))];
     if (!todo.length) return;
     (async () => {
       let fixed = 0;
       const worker = async () => {
         for (let url; (url = todo.shift()); ) {
-          const title = await fetchTitle(url);
-          if (title === undefined) continue; // try again next visit
+          const page = await fetchPage(url);
+          if (page === undefined) continue; // try again next visit
           tried[url] = 1;
-          if (!title) continue;
           let changed = false;
-          update(d => ({ bookmarks: d.bookmarks.map(b => (b.url === url && needsTitle(b) && title !== b.title ? ((changed = true), { ...b, title }) : b)) }));
+          update(d => ({
+            bookmarks: d.bookmarks.map(b => {
+              if (b.url !== url) return b;
+              const title = needsTitle(b) && page.title && page.title !== b.title ? page.title : b.title;
+              const icon = !b.icon && page.icon ? page.icon : b.icon;
+              if (title === b.title && icon === b.icon) return b;
+              changed = true;
+              return { ...b, title, ...(icon && { icon }) };
+            }),
+          }));
           if (changed) fixed++;
         }
       };
       await Promise.all([worker(), worker(), worker(), worker()]);
-      try { localStorage.setItem('titleTried', JSON.stringify(tried)); } catch {}
-      if (fixed) toast(`Added page titles to ${plural(fixed, 'link')}`);
+      try { localStorage.setItem('pageTried', JSON.stringify(tried)); } catch {}
+      if (fixed) toast(`Updated titles and icons for ${plural(fixed, 'link')}`);
     })();
   }, [status.at]);
   // While you type or paste an address, fill Title from the page (unless you've typed a title yourself).
@@ -193,10 +203,11 @@ function App({ user, show }) {
     let stale = false;
     const t = setTimeout(async () => {
       setAdding(a => ({ ...a, looking: true }));
-      const title = await fetchTitle(url);
+      const page = await fetchPage(url);
       if (stale) return;
+      const title = page?.title;
       setAdding(a => (webAddress(a.url) !== url ? a
-        : { ...a, looking: false, ...(title && (!a.title || a.auto) && { title, auto: true }) }));
+        : { ...a, looking: false, icon: page?.icon, iconFor: url, ...(title && (!a.title || a.auto) && { title, auto: true }) }));
     }, 450);
     return () => { stale = true; clearTimeout(t); };
   }, [adding.url, panel]);
@@ -207,14 +218,18 @@ function App({ user, show }) {
     const folder = adding.folder.trim() || 'Unsorted';
     if (data.bookmarks.some(b => b.url === url && folderOf(b) === folder)) return toast(`Already saved in “${folder}”`);
     update(d => ({
-      bookmarks: [{ url, title: adding.title.trim() || host(url), folder, savedAt: new Date().toISOString() }, ...d.bookmarks],
+      bookmarks: [{ url, title: adding.title.trim() || host(url), folder, ...(adding.icon && adding.iconFor === url && { icon: adding.icon }), savedAt: new Date().toISOString() }, ...d.bookmarks],
       folders: d.folders.includes(folder) ? d.folders : [...d.folders, folder],
     }));
     setPanel(null);
     toast(`Saved to “${folder}”`);
-    // Saved before the title arrived: put it on the saved link once it does.
-    if (!adding.title.trim()) fetchTitle(url).then(title => title && update(d => ({
-      bookmarks: d.bookmarks.map(b => (b.url === url && folderOf(b) === folder && b.title === host(url) ? { ...b, title } : b)),
+    // Saved before the page was read: put its title and icon on the saved link once they arrive.
+    if (!adding.title.trim() || !adding.icon || adding.iconFor !== url) fetchPage(url).then(page => page && update(d => ({
+      bookmarks: d.bookmarks.map(b => (b.url !== url || folderOf(b) !== folder ? b : {
+        ...b,
+        ...(b.title === host(url) && page.title && { title: page.title }),
+        ...(!b.icon && page.icon && { icon: page.icon }),
+      })),
     })));
   };
 
@@ -249,13 +264,41 @@ function App({ user, show }) {
     update(d => ({ bookmarks: d.bookmarks.filter(b => folderOf(b) !== name), folders: d.folders.filter(f => f !== name) }));
     toast(`Deleted “${name}”`, undo(before));
   };
-  // Move a folder up/down in the list (Alt+Up / Alt+Down on it).
-  const moveFolder = (name, by) => {
-    const list = folders.filter(f => f !== name), to = folders.indexOf(name) + by;
-    if (to < 0 || to > list.length) return;
-    list.splice(to, 0, name);
-    update(() => ({ folders: list }));
+  // ---------- Reorder folders: drag in the sidebar, or Alt+Up / Alt+Down on a folder (as in the extension) ----------
+  const moveFolder = (name, to) => {
+    const list = folders.filter(f => f !== name);
+    list.splice(Math.max(0, Math.min(to, list.length)), 0, name);
+    if (list.join('\n') !== folders.join('\n')) update(() => ({ folders: list }));
   };
+  const [drop, setDrop] = useState(null); // { f, after }: where the dragged folder would land
+  const [dragged, setDragged] = useState(null);
+  const folderProps = f => ({
+    draggable: true,
+    cls: [dragged === f ? 'dragging' : '', drop?.f === f ? (drop.after ? 'drop-after' : 'drop-before') : ''].join(' '),
+    title: 'Drag to reorder, or Alt+Up / Alt+Down',
+    onDragStart: e => { e.dataTransfer.setData('text/x-folder', f); e.dataTransfer.effectAllowed = 'move'; setDragged(f); },
+    onDragEnd: () => { setDragged(null); setDrop(null); },
+    onDragOver: e => {
+      if (!e.dataTransfer.types.includes('text/x-folder')) return;
+      e.preventDefault();
+      const r = e.currentTarget.getBoundingClientRect();
+      const row = getComputedStyle(e.currentTarget.parentElement).display === 'flex'; // phone: folders are a horizontal strip
+      const after = row ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2;
+      if (drop?.f !== f || drop.after !== after) setDrop({ f, after });
+    },
+    onDragLeave: e => { if (!e.currentTarget.contains(e.relatedTarget)) setDrop(d => (d?.f === f ? null : d)); },
+    onDrop: e => {
+      e.preventDefault();
+      const from = e.dataTransfer.getData('text/x-folder'), after = drop?.after;
+      setDragged(null); setDrop(null);
+      if (from && from !== f) moveFolder(from, folders.filter(x => x !== from).indexOf(f) + (after ? 1 : 0));
+    },
+    onKeyDown: e => {
+      if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+      e.preventDefault();
+      moveFolder(f, folders.indexOf(f) + (e.key === 'ArrowUp' ? -1 : 1));
+    },
+  });
 
   // ---------- Import / export (same file as the extension's) ----------
   const exportJson = () => {
@@ -303,8 +346,8 @@ function App({ user, show }) {
   } else if (view !== ALL) rows = rows.filter(([b]) => folderOf(b) === view);
   const showFolder = !!query || view === ALL;
 
-  const navButton = (name, label, count, icon, extra = {}) => (
-    <button key={name} className={view === name && !q ? 'active' : ''} onClick={() => select(name)} {...extra}>
+  const navButton = (name, label, count, icon, { cls = '', ...extra } = {}) => (
+    <button key={name} className={`${view === name && !q ? 'active' : ''} ${cls}`.trim()} onClick={() => select(name)} {...extra}>
       <I n={icon} /><span className="name" title={label}>{label}</span><span className="count">{count ?? ''}</span>
     </button>
   );
@@ -345,21 +388,53 @@ function App({ user, show }) {
         </div>
       )}
       {panel === 'add' && (
-        <form className="home-settings sync-panel" data-panel onSubmit={addLink}>
-          <strong>Add a link</strong>
-          <div className="acct-fields">
-            <label>Address <input autoFocus required inputMode="url" autoComplete="off" spellCheck="false" placeholder="https://…" value={adding.url}
-              onChange={e => setAdding(a => ({ ...a, url: e.target.value }))} /></label>
-            <label><span className="lbl">Title <span className="opt">optional</span></span><input autoComplete="off" maxLength={300} value={adding.title}
-              placeholder={adding.looking ? 'Getting the page title…' : 'Filled in from the page'}
-              onChange={e => setAdding(a => ({ ...a, title: e.target.value, auto: false }))} /></label>
-            <label><span className="lbl">Folder <span className="opt">pick one or type a new name</span></span><input list="folderList" autoComplete="off" required value={adding.folder}
-              onChange={e => setAdding(a => ({ ...a, folder: e.target.value }))} /></label>
-            <datalist id="folderList">{folders.map(f => <option key={f} value={f} />)}</datalist>
+        <form className="home-settings sync-panel add-panel" data-panel onSubmit={addLink}>
+          <div className="add-head">
+            <strong>Add a link</strong>
+            <button className="icon-btn" type="button" aria-label="Close" onClick={() => setPanel(null)}><I n="x" /></button>
+          </div>
+          <label className="field">
+            <span className="lbl">Address</span>
+            <span className="input-wrap">
+              {webAddress(adding.url) ? <Favicon key={host(webAddress(adding.url))} url={webAddress(adding.url)} /> : <I n="link" />}
+              <input autoFocus required inputMode="url" autoComplete="off" spellCheck="false" placeholder="Paste or type a web address" value={adding.url}
+                onChange={e => setAdding(a => ({ ...a, url: e.target.value }))} />
+            </span>
+          </label>
+          <label className="field">
+            <span className="lbl">Title <span className="opt">{adding.looking ? 'reading the page…' : adding.auto ? 'from the page' : 'optional'}</span></span>
+            <span className={`input-wrap${adding.looking ? ' loading' : ''}`}>
+              <I n={adding.looking ? 'sync' : 'pencil'} />
+              <input autoComplete="off" maxLength={300} value={adding.title} placeholder="Filled in from the page"
+                onChange={e => setAdding(a => ({ ...a, title: e.target.value, auto: false }))} />
+            </span>
+          </label>
+          <div className="field">
+            <span className="lbl">Folder</span>
+            <div className="folder-pick" role="radiogroup" aria-label="Folder">
+              {folders.map(f => {
+                const on = !adding.newFolder && adding.folder === f;
+                return (
+                  <button key={f} type="button" role="radio" aria-checked={on} className={on ? 'on' : ''}
+                    onClick={() => setAdding(a => ({ ...a, folder: f, newFolder: false }))}>
+                    <I n={on ? 'check' : 'folder'} /><span>{f}</span>
+                  </button>
+                );
+              })}
+              <button type="button" role="radio" aria-checked={!!adding.newFolder} className={`new${adding.newFolder ? ' on' : ''}`}
+                onClick={() => setAdding(a => ({ ...a, newFolder: true, folder: '' }))}><I n="plus" /><span>New folder</span></button>
+            </div>
+            {adding.newFolder && (
+              <span className="input-wrap">
+                <I n="folder" />
+                <input autoFocus required autoComplete="off" maxLength={60} placeholder="Name the new folder" value={adding.folder}
+                  onChange={e => setAdding(a => ({ ...a, folder: e.target.value }))} />
+              </span>
+            )}
           </div>
           <div className="sync-buttons">
             <button className="btn small" type="button" onClick={() => setPanel(null)}>Cancel</button>
-            <button className="btn small primary-btn" type="submit">Save</button>
+            <button className="btn small primary-btn" type="submit" disabled={!webAddress(adding.url) || !adding.folder.trim()}>Save link</button>
           </div>
         </form>
       )}
@@ -370,10 +445,8 @@ function App({ user, show }) {
           {navButton(TODO, 'To-do', data.todos.filter(t => !t.done).length || null, 'todo')}
           {navButton(NOTES, 'Notes', data.notes.length || null, 'note')}
           {navButton(ALL, 'All bookmarks', data.bookmarks.length, 'all')}
-          <div className="label" title="Alt+Up / Alt+Down on a folder moves it">Folders</div>
-          {folders.map(f => navButton(f, f, data.bookmarks.filter(x => folderOf(x) === f).length, 'folder', {
-            onKeyDown: e => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); moveFolder(f, e.key === 'ArrowUp' ? -1 : 1); } },
-          }))}
+          <div className="label" title="Drag a folder to reorder, or Alt+Up / Alt+Down">Folders</div>
+          {folders.map(f => navButton(f, f, data.bookmarks.filter(x => folderOf(x) === f).length, 'folder', folderProps(f)))}
         </nav>
         <main>
           {homeMode ? <Home data={data} update={update} show={show} top={top} track={track} forget={forget} toast={toast} />

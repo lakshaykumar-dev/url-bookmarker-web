@@ -1,8 +1,8 @@
-// GET /api/title?url=… → { title }. Reads the page server-side (a browser can't, because of CORS).
+// GET /api/title?url=… → { title, icon }. Reads the page server-side (a browser can't, because of CORS).
 // Only for signed-in users, only public http(s) addresses, 5 s and 512 KB at most.
 import { lookup } from 'node:dns/promises';
 import { createClient } from '@supabase/supabase-js';
-import { parseTitle, isPrivate } from '../../../lib/title';
+import { parseTitle, parseIcon, isPrivate } from '../../../lib/title';
 
 const sb = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_KEY);
 const none = (status = 200, error) => Response.json(error ? { title: null, error } : { title: null }, { status });
@@ -37,7 +37,7 @@ export async function GET(request) {
         if (/<\/head>/i.test(html)) break;
       }
       reader.cancel().catch(() => {});
-      return Response.json({ title: parseTitle(html) }, { headers: { 'cache-control': 'private, max-age=3600' } });
+      return Response.json({ title: parseTitle(html), icon: parseIcon(html, url) }, { headers: { 'cache-control': 'private, max-age=3600' } });
     }
     return none();
   } catch {
