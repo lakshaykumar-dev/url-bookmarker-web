@@ -377,7 +377,7 @@ main { min-width: 0; padding: 28px 32px 64px; }
 
 /* ---------- Sign in + intro (what the app is, before you have an account) ---------- */
 .landing { min-height: 100vh; display: flex; flex-direction: column; }
-.landing-head { display: flex; align-items: center; justify-content: space-between; height: var(--head); padding: 0 20px 0 0; color: var(--on-ink); background: var(--ink); }
+.landing-head { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; height: var(--head); padding: 0 20px 0 0; color: var(--on-ink); background: var(--ink); }
 .landing-head .btn { color: var(--on-ink); border-color: #3a3f4a; background: var(--ink-2); text-decoration: none; }
 .landing-head .brand-name { display: grid; } /* the app header hides it on phones; here there is room */
 .landing-head .btn:hover { border-color: #545a67; background: var(--ink-3); }
@@ -388,7 +388,7 @@ main { min-width: 0; padding: 28px 32px 64px; }
 .features li { display: flex; gap: 14px; max-width: 60ch; color: var(--muted); }
 .features b { font-size: var(--t3); color: var(--text); }
 .f-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; color: var(--accent); border-radius: 8px; background: var(--accent-soft); }
-.login-card { position: sticky; top: 24px; width: 100%; display: grid; gap: 18px; padding: 28px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); scroll-margin-top: 24px; }
+.login-card { position: sticky; top: calc(var(--head) + 24px); width: 100%; display: grid; gap: 18px; padding: 28px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); scroll-margin-top: calc(var(--head) + 16px); }
 .login-card .brand { padding: 0; }
 .login-card .brand-name small { color: var(--muted); }
 .login-card h2 { font-size: var(--t5); font-weight: 700; }
