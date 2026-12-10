@@ -478,15 +478,17 @@ function App({ user }) {
             : !q && view === NOTES ? <Notes data={data} update={update} toast={toast} />
             : (
               <div className="wrap">
-                {!query && (
-                  <label className="folder-select field">
-                    <span className="vh">Folder</span>
-                    <select value={view} onChange={e => select(e.target.value)}>
-                      <option value={ALL}>All links ({data.bookmarks.length})</option>
-                      {folders.map(f => <option key={f} value={f}>{f} ({data.bookmarks.filter(x => folderOf(x) === f).length})</option>)}
-                    </select>
-                  </label>
+                {/* Phones have no sidebar: All links starts with the folder list; a folder has a way back to it. */}
+                {!query && view === ALL && !!folders.length && (
+                  <nav className="folder-list" aria-label="Folders">
+                    <h2>Folders</h2>
+                    <ul>{folders.map(f => (
+                      <li key={f}><button onClick={() => select(f)}><Line f={f} /><span className="name">{f}</span>
+                        <span className="count">{data.bookmarks.filter(x => folderOf(x) === f).length}</span><I n="right" /></button></li>
+                    ))}</ul>
+                  </nav>
                 )}
+                {!query && view !== ALL && <button className="btn small ghost folder-back" onClick={() => select(ALL)}><I n="left" /><span>All folders</span></button>}
                 <div className="page-head">
                   {renaming
                     ? <input className="rename-input" aria-label="Folder name" autoComplete="off" autoFocus defaultValue={view}
@@ -603,7 +605,7 @@ function Row({ b, i, showFolder, data, update, toast, select, track, edit }) {
         <a href={safeHref(b.url)} target="_blank" rel="noopener" title={b.url} onClick={() => track(b.url)} onAuxClick={e => e.button === 1 && track(b.url)}>{name}</a>
         <div className="meta">{host(b.url)}</div>
       </div>
-      {showFolder ? <button className="folder-tag" title={`Open ${folderOf(b)}`} onClick={() => select(folderOf(b))}><Line f={folderOf(b)} /><span>{folderOf(b)}</span></button> : <span />}
+      {showFolder ? <button className="folder-tag" title={`Open ${folderOf(b)}`} onClick={() => select(folderOf(b))}><Line f={folderOf(b)} /><span>{folderOf(b)}</span></button> : null}
       <div className="row-actions">
         <button className={`icon-btn${copied ? ' done' : ''}`} title="Copy address" aria-label={`Copy address of ${name}`} onClick={copy}><I n={copied ? 'check' : 'copy'} /></button>
         <button className="icon-btn" title="Edit or move" aria-label={`Edit or move ${name}`} onClick={e => { setOpen(false); edit(i, e); }}><I n="pencil" /></button>

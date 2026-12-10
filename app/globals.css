@@ -389,7 +389,7 @@ main { min-width: 0; padding: 28px 32px 64px; }
 .login-card .buttons .btn { flex: 1; }
 
 /* ---------- Phone tabs and Add button (hidden on wide screens) ---------- */
-.tabbar, .fab, .folder-select { display: none; }
+.tabbar, .fab, .folder-list, .folder-back { display: none; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes shimmer { to { background-position: -200% 0; } }
@@ -419,8 +419,16 @@ main { min-width: 0; padding: 28px 32px 64px; }
   main { padding: 18px 14px calc(96px + env(safe-area-inset-bottom)); }
   .page-head h1 { font-size: var(--t4); }
   .page-head .tools { margin-left: 0; width: 100%; }
-  .folder-select { display: block; margin-bottom: 14px; }
-  .folder-select select { height: 44px; font-weight: 600; }
+  .folder-back { display: inline-flex; height: 44px; margin: -6px 0 6px -10px; }
+  .folder-list { display: block; margin-bottom: 24px; }
+  .folder-list h2 { margin-bottom: 8px; font-size: var(--t3); font-weight: 700; }
+  .folder-list ul { margin: 0; padding: 0; list-style: none; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+  .folder-list li + li { border-top: 1px solid var(--border); }
+  .folder-list button { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; text-align: left; font-size: var(--t3); font-weight: 600; border: 0; background: none; }
+  .folder-list button:active { background: var(--surface-2); }
+  .folder-list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .folder-list .count { font-size: var(--t2); font-weight: 400; color: var(--muted); }
+  .folder-list .i { color: var(--muted); }
   .link-row { grid-template-columns: 24px minmax(0, 1fr) 44px; gap: 12px; padding-right: 4px; }
   .link-row .folder-tag { display: none; }
   .link-row .row-actions {
