@@ -1,8 +1,8 @@
-import { Overpass } from 'next/font/google';
+import { Poppins } from 'next/font/google';
 import './globals.css';
 
-// Overpass is drawn from US highway signage: the "Wayfinding Lines" type voice. Self-hosted by Next at build time.
-const sign = Overpass({ subsets: ['latin'], variable: '--font-sign', display: 'swap' });
+// Poppins: clean geometric sans. Not a variable font, so only the three weights in use are loaded. Self-hosted by Next at build time.
+const sign = Poppins({ subsets: ['latin'], weight: ['400', '600', '700'], variable: '--font-sign', display: 'swap' });
 
 export const metadata = {
   title: 'Bookmarks',

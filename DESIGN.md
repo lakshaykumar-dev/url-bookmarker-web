@@ -22,7 +22,7 @@ All values live as CSS custom properties at the top of `app/globals.css`. Use th
 
 ## Type
 
-Overpass (signage face), loaded with `next/font` as `--font-sign`. Scale 1.2: 12 / 14 / 16 / 20 / 24 / 28 (`--t1`…`--t6`). Weights 400, 600, 700. Tabular numerals everywhere (counts, clocks). Monospace only inside note code blocks.
+Poppins (weights 400, 600, 700), loaded with `next/font` as `--font-sign`. Scale 1.2: 12 / 14 / 16 / 20 / 24 / 28 (`--t1`…`--t6`). Weights 400, 600, 700. Tabular numerals everywhere (counts, clocks). Monospace only inside note code blocks.
 
 ## Shapes and depth
 
