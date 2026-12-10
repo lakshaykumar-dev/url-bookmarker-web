@@ -375,18 +375,48 @@ main { min-width: 0; padding: 28px 32px 64px; }
 #toast button { height: 32px; padding: 0 12px; font-weight: 700; color: #a9c2ff; border: 0; border-radius: 6px; background: var(--ink-2); }
 #toast button:hover { background: var(--ink-3); color: #fff; }
 
-/* ---------- Sign in ---------- */
-.login { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-.login-card { width: min(400px, 100%); display: grid; gap: 18px; padding: 28px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+/* ---------- Sign in + intro (what the app is, before you have an account) ---------- */
+.landing { min-height: 100vh; display: flex; flex-direction: column; }
+.landing-head { display: flex; align-items: center; justify-content: space-between; height: var(--head); padding: 0 20px 0 0; color: var(--on-ink); background: var(--ink); }
+.landing-head .btn { color: var(--on-ink); border-color: #3a3f4a; background: var(--ink-2); text-decoration: none; }
+.landing-head .brand-name { display: grid; } /* the app header hides it on phones; here there is room */
+.landing-head .btn:hover { border-color: #545a67; background: var(--ink-3); }
+.login { width: 100%; max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 56px; align-items: start; padding: 56px 24px 40px; }
+.intro h1 { max-width: 18ch; font-size: 40px; font-weight: 700; line-height: 1.1; }
+.intro .lead { max-width: 58ch; margin: 18px 0 0; font-size: var(--t3); line-height: 1.55; color: var(--muted); }
+.features { display: grid; gap: 18px; margin: 32px 0 0; padding: 0; list-style: none; }
+.features li { display: flex; gap: 14px; max-width: 60ch; color: var(--muted); }
+.features b { font-size: var(--t3); color: var(--text); }
+.f-icon { width: 36px; height: 36px; flex: none; display: grid; place-items: center; color: var(--accent); border-radius: 8px; background: var(--accent-soft); }
+.login-card { position: sticky; top: 24px; width: 100%; display: grid; gap: 18px; padding: 28px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); scroll-margin-top: 24px; }
 .login-card .brand { padding: 0; }
 .login-card .brand-name small { color: var(--muted); }
-.login-card h1 { font-size: var(--t5); font-weight: 700; }
+.login-card h2 { font-size: var(--t5); font-weight: 700; }
 .login-card p { margin: 0; color: var(--muted); }
 .login-card .fields { display: grid; gap: 14px; }
 .login-card .note { margin: 0; font-weight: 600; color: var(--danger); }
 .login-card .note:empty { display: none; }
 .login-card .buttons { display: flex; gap: 8px; }
 .login-card .buttons .btn { flex: 1; }
+.tour { width: 100%; max-width: 1120px; margin: 0 auto; padding: 24px 24px 64px; }
+.tour h2 { font-size: var(--t5); font-weight: 700; }
+.tour-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 16px; }
+.tour-tabs button { height: 38px; padding: 0 16px; font-weight: 600; color: var(--text); border: 1px solid var(--border-strong); border-radius: 19px; background: var(--surface); }
+.tour-tabs button:hover { background: var(--surface-2); }
+.tour-tabs button[aria-selected="true"] { color: #fff; border-color: var(--ink); background: var(--ink); }
+.tour-shot { display: grid; justify-items: center; gap: 10px; margin: 0; }
+.tour-shot img { display: block; width: 100%; height: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); animation: fade-in .3s var(--ease); }
+.tour-shot.phone img { width: min(390px, 100%); border-radius: 24px; }
+.tour-shot figcaption { color: var(--muted); }
+.landing-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin-top: auto; padding: 20px 24px calc(20px + env(safe-area-inset-bottom)); color: var(--on-ink-muted); background: var(--ink); }
+.landing-foot b { color: var(--on-ink); }
+@media (max-width: 900px) {
+  .login { grid-template-columns: minmax(0, 1fr); gap: 32px; padding: 28px 16px; }
+  .login-card { position: static; padding: 22px; }
+  .intro h1 { font-size: var(--t6); }
+  .tour { padding: 8px 16px 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .tour-shot img { animation: none; } }
 
 /* ---------- Phone tabs and Add button (hidden on wide screens) ---------- */
 .tabbar, .fab, .folder-list, .folder-back { display: none; }

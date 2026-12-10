@@ -83,11 +83,25 @@ export default function Login() {
   const working = { 'Sign in': 'Signing in…', Confirm: 'Confirming…', 'Save password': 'Saving…' }[mainLabel];
 
   return (
+    <div className="landing">
+    <header className="landing-head">
+      <div className="brand"><img src="/icon-192.png" alt="" /><span className="brand-name"><b>Bookmarks</b><small>Links, to-dos and notes</small></span></div>
+      <a className="btn small" href="#signin">Sign in</a>
+    </header>
     <main className="login">
-      <form className="login-card" onSubmit={submit} aria-busy={!!busy}>
-        <div className="brand"><img src="/icon-192.png" alt="" /><span className="brand-name"><b>Bookmarks</b><small>Developed by Lakshay</small></span></div>
+      <section className="intro">
+        <h1>Every link you need, one click away, on every device.</h1>
+        <p className="lead">Bookmarks keeps your saved websites in colour-coded folders, next to your to-do list and notes.
+          It syncs with the URL Bookmarker browser extension, so what you save on one device is on all of them.</p>
+        <ul className="features">
+          {FEATURES.map(([icon, title, text]) => (
+            <li key={title}><span className="f-icon"><I n={icon} /></span><span><b>{title}</b><br />{text}</span></li>
+          ))}
+        </ul>
+      </section>
+      <form className="login-card" id="signin" onSubmit={submit} aria-busy={!!busy}>
         <div style={{ display: 'grid', gap: 6 }}>
-          <h1>{pending ? 'Check your email' : 'Sign in'}</h1>
+          <h2>{pending ? 'Check your email' : 'Sign in'}</h2>
           <p>{pending ? hint : 'Your links, to-dos and notes on any device. Already use the URL Bookmarker extension? Use the same account.'}</p>
         </div>
         {!pending ? (
@@ -120,5 +134,45 @@ export default function Login() {
         </div>
       </form>
     </main>
+    <Tour />
+    <footer className="landing-foot">
+      <span>Developed by <b>Lakshay Kumar</b></span>
+      <span>Free to use · Your data syncs to your own account</span>
+    </footer>
+    </div>
+  );
+}
+
+const FEATURES = [
+  ['folder', 'Folders for your links', 'Save any website and its title and icon are filled in for you. Sort links into folders, each with its own colour, and drag folders to reorder them.'],
+  ['search', 'Find anything fast', 'Search every title, address and folder at once. Press / to start typing.'],
+  ['todo', 'To-do list', 'Quick tasks you can tick off and clear, with Undo if you change your mind.'],
+  ['note', 'Notes with pages', 'Rich-text notes with headings, checklists and links, split into tabs.'],
+  ['sync', 'Syncs everywhere', 'Works with the URL Bookmarker extension and on every device you sign in on. Install it as an app on your phone or computer.'],
+];
+const SHOTS = [
+  ['links', 'Links', 'All your links in coloured folders, with search across everything.', 1280, 800],
+  ['notes', 'Notes', 'Notes with tabs, checklists and formatting.', 1280, 800],
+  ['todo', 'To-do', 'A to-do list that syncs with the extension.', 1280, 800],
+  ['phone', 'On your phone', 'The same links on your phone, with a tab bar and a big Add button.', 390, 844],
+];
+
+// Screenshots of the app (sample data), one at a time with tabs to switch.
+function Tour() {
+  const [at, setAt] = useState(0);
+  const [id, , caption, w, h] = SHOTS[at];
+  return (
+    <section className="tour" aria-labelledby="tour-h">
+      <h2 id="tour-h">See what’s inside</h2>
+      <div className="tour-tabs" role="tablist" aria-label="Screenshots">
+        {SHOTS.map(([sid, l], i) => (
+          <button key={sid} type="button" role="tab" id={`tab-${sid}`} aria-selected={i === at} aria-controls="tour-shot" onClick={() => setAt(i)}>{l}</button>
+        ))}
+      </div>
+      <figure className={`tour-shot${id === 'phone' ? ' phone' : ''}`} id="tour-shot" role="tabpanel" aria-labelledby={`tab-${id}`}>
+        <img key={id} src={`/screens/${id}.webp`} width={w} height={h} alt={`Screenshot: ${caption}`} />
+        <figcaption>{caption}</figcaption>
+      </figure>
+    </section>
   );
 }
