@@ -137,7 +137,7 @@ export default function Login() {
     <Tour />
     <footer className="landing-foot">
       <span>Developed by <b>Lakshay Kumar</b></span>
-      <span>Free to use · Your data syncs to your own account</span>
+      <span>Powered by <a href="https://supabase.com" target="_blank" rel="noopener">Supabase</a> · Free to use · Your data stays in your own account</span>
     </footer>
     </div>
   );
@@ -150,29 +150,44 @@ const FEATURES = [
   ['note', 'Notes with pages', 'Rich-text notes with headings, checklists and links, split into tabs.'],
   ['sync', 'Syncs everywhere', 'Works with the URL Bookmarker extension and on every device you sign in on. Install it as an app on your phone or computer.'],
 ];
+// What's inside: one section per part of the app, each with a screenshot (sample data). They come into view as you scroll.
 const SHOTS = [
-  ['links', 'Links', 'All your links in coloured folders, with search across everything.', 1280, 800],
-  ['notes', 'Notes', 'Notes with tabs, checklists and formatting.', 1280, 800],
-  ['todo', 'To-do', 'A to-do list that syncs with the extension.', 1280, 800],
-  ['phone', 'On your phone', 'The same links on your phone, with a tab bar and a big Add button.', 390, 844],
+  {
+    id: 'links', w: 1280, h: 800, title: 'All your links, sorted into folders',
+    text: 'Paste any web address and Bookmarks reads the page’s title and icon for you. Keep links in folders like Work, Reading or Travel. Every folder has its own colour, so you spot it at a glance.',
+    points: ['Search every title, address and folder at once', 'Edit a link or move it to another folder', 'Drag folders into the order you like', 'Deleted something by mistake? Undo puts it back'],
+  },
+  {
+    id: 'notes', w: 1280, h: 800, title: 'Notes that keep up with you',
+    text: 'Write trip plans, meeting notes or reading lists with real formatting. Split a long note into pages with tabs.',
+    points: ['Headings, lists, quotes and links', 'Checklists you can tick off', 'Saved as you type', 'Copy a page with its formatting'],
+  },
+  {
+    id: 'todo', w: 1280, h: 800, title: 'A simple to-do list',
+    text: 'Type a task and press Enter. Tick it off when it’s done and clear the finished ones in one go.',
+    points: ['Open tasks always come first', 'Undo for every delete', 'The same list in the browser extension'],
+  },
+  {
+    id: 'phone', w: 390, h: 844, title: 'Made for your phone too',
+    text: 'Install Bookmarks on your phone’s home screen and it works like an app. On Android, share a page from any app straight into a folder.',
+    points: ['Big buttons and a tab bar for one-handed use', 'Your folders right at the top of Links', 'Works offline with what you’ve already loaded'],
+  },
 ];
 
-// Screenshots of the app (sample data), one at a time with tabs to switch.
 function Tour() {
-  const [at, setAt] = useState(0);
-  const [id, , caption, w, h] = SHOTS[at];
   return (
     <section className="tour" aria-labelledby="tour-h">
       <h2 id="tour-h">See what’s inside</h2>
-      <div className="tour-tabs" role="tablist" aria-label="Screenshots">
-        {SHOTS.map(([sid, l], i) => (
-          <button key={sid} type="button" role="tab" id={`tab-${sid}`} aria-selected={i === at} aria-controls="tour-shot" onClick={() => setAt(i)}>{l}</button>
-        ))}
-      </div>
-      <figure className={`tour-shot${id === 'phone' ? ' phone' : ''}`} id="tour-shot" role="tabpanel" aria-labelledby={`tab-${id}`}>
-        <img key={id} src={`/screens/${id}.webp`} width={w} height={h} alt={`Screenshot: ${caption}`} />
-        <figcaption>{caption}</figcaption>
-      </figure>
+      {SHOTS.map((s, i) => (
+        <article key={s.id} className={`tour-row${i % 2 ? ' flip' : ''}${s.id === 'phone' ? ' phone' : ''}`}>
+          <div className="tour-text">
+            <h3>{s.title}</h3>
+            <p>{s.text}</p>
+            <ul>{s.points.map(p => <li key={p}><I n="check" />{p}</li>)}</ul>
+          </div>
+          <img src={`/screens/${s.id}.webp`} width={s.w} height={s.h} loading="lazy" decoding="async" alt={`Screenshot of ${s.title.toLowerCase()}`} />
+        </article>
+      ))}
     </section>
   );
 }
