@@ -1,5 +1,5 @@
 'use client';
-// Home: greeting and time, Frequently used, recently saved, and world clocks.
+// Home: greeting and time, then Frequently used and recently saved, with world clocks in a side rail (above the links on narrow screens).
 import { useEffect, useState } from 'react';
 import { I } from '../lib/icons';
 import { Favicon, host, safeHref } from './favicon';
@@ -66,12 +66,11 @@ export default function Home({ data, update, top, track, forget, toast, openAdd,
 
   return (
     <div className="home">
+      <div className="hello">
+        <h1>{greet}</h1>
+        <div className="when"><b>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</b><span>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
+      </div>
       <div className="home-main">
-        <div className="hello">
-          <h1>{greet}</h1>
-          <div className="when"><b>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</b><span>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
-        </div>
-        <div className="hello-tools"><button className="btn small ghost" data-panel-btn aria-expanded={settings} onClick={() => setSettings(s => !s)}><I n="sliders" /><span>Customize</span></button></div>
 
         {empty && (
           <section className="start">
@@ -105,14 +104,16 @@ export default function Home({ data, update, top, track, forget, toast, openAdd,
         )}
 
         {children}
+      </div>
 
+      <aside className="home-side">
         {!!others.length && (
           <section className="section">
             <h2>World clocks</h2>
             <ul className="zones">
               {others.map(([z, info]) => (
                 <li key={z.tz}>
-                  <span className="z-name">{z.label} · {info.abbr}</span>
+                  <span className="z-name">{z.label} <small>{info.abbr}</small></span>
                   <span className="z-time">{info.time}</span>
                   <span className="z-meta">{info.day} · {info.offset}</span>
                 </li>
@@ -120,7 +121,8 @@ export default function Home({ data, update, top, track, forget, toast, openAdd,
             </ul>
           </section>
         )}
-      </div>
+        <button className="btn small ghost" data-panel-btn aria-expanded={settings} onClick={() => setSettings(s => !s)}><I n="sliders" /><span>Customize Home</span></button>
+      </aside>
 
       {settings && (
         <form className="panel wide" data-panel aria-labelledby="hs-h" onSubmit={e => { e.preventDefault(); setSettings(false); }}>

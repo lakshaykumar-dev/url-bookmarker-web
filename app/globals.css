@@ -249,9 +249,12 @@ main { min-width: 0; padding: 28px 32px 64px; }
 .folder-filter { height: 34px !important; }
 
 /* ---------- Home ---------- */
-.home-main { display: grid; gap: 32px; min-width: 0; }
-.hello-tools { display: flex; margin-top: -20px; }
-.hello { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 16px; }
+/* Greeting across the top; links on the left; clocks and Customize in a rail on the right, so the top has no empty band. */
+.home { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 260px; grid-template-areas: "hello hello" "main side"; gap: 28px 32px; align-items: start; }
+.home-main { grid-area: main; display: grid; gap: 32px; min-width: 0; }
+.home-side { grid-area: side; position: sticky; top: 28px; display: grid; gap: 12px; justify-items: start; }
+.home-side .section { width: 100%; padding: 16px 18px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.hello { grid-area: hello; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 16px; }
 .hello h1 { font-size: var(--t6); font-weight: 700; line-height: 1.15; }
 .hello .when { display: flex; gap: 10px; font-size: var(--t3); color: var(--muted); }
 .hello .when b { color: var(--text); font-weight: 600; }
@@ -269,10 +272,14 @@ main { min-width: 0; padding: 28px 32px 64px; }
 .fq-name { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t1); font-weight: 600; }
 .fq-x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; opacity: 0; }
 .fq:hover .fq-x, .fq-x:focus-visible { opacity: 1; }
-.zones { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; padding: 0; list-style: none; }
-.zones li { display: grid; gap: 1px; }
-.zones .z-name { font-size: var(--t1); font-weight: 600; color: var(--muted); }
-.zones .z-time { font-size: var(--t4); font-weight: 600; }
+.zones { display: grid; margin: 0; padding: 0; list-style: none; }
+.zones li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 0 12px; padding: 10px 0; }
+.zones li + li { border-top: 1px solid var(--border); }
+.zones li:first-child { padding-top: 2px; }
+.zones li:last-child { padding-bottom: 0; }
+.zones .z-name { font-size: var(--t2); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zones .z-name small { font-size: var(--t1); font-weight: 400; color: var(--muted); }
+.zones .z-time { grid-row: span 2; align-self: center; font-size: var(--t4); font-weight: 600; font-variant-numeric: tabular-nums; }
 .zones .z-meta { font-size: var(--t1); color: var(--muted); }
 .start { display: grid; gap: 10px; padding: 22px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .start h2 { font-size: var(--t4); font-weight: 700; }
@@ -284,9 +291,7 @@ main { min-width: 0; padding: 28px 32px 64px; }
 .zone-list .tz { font-size: var(--t1); color: var(--muted); }
 .zone-add { display: flex; gap: 6px; }
 .zone-add input { flex: 1; min-width: 0; }
-.home { position: relative; }
 /* Customize opens under its own button, not at the top right like the other panels. */
-@media (min-width: 761px) { .home > .panel.wide { position: absolute; top: 96px; left: 0; right: auto; } }
 .panel.wide { width: 640px; grid-template-columns: 1fr 1fr; align-items: start; gap: 24px; }
 .panel.wide .col { display: grid; gap: 14px; min-width: 0; }
 
@@ -437,6 +442,21 @@ main { min-width: 0; padding: 28px 32px 64px; }
 @media (hover: none) {
   .row-actions, .fq-x, .todo-list .icon-btn { opacity: 1; }
   .search kbd { display: none; }
+}
+
+/* Narrow: one column, clocks right under the greeting as a compact row of cards. */
+@media (max-width: 1100px) {
+  .home { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hello" "side" "main"; gap: 20px; }
+  .home-side { position: static; gap: 6px; }
+  .home-side .section { padding: 0; background: none; border: 0; }
+  .home-side .section h2 { display: none; }
+  .zones { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .zones li, .zones li:first-child, .zones li:last-child { padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+  .zones li + li { border-top: 1px solid var(--border); }
+  .zones li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .zones .z-time { grid-row: auto; order: 2; font-size: var(--t4); }
+  .zones .z-meta { order: 3; }
+  .home-side .btn { margin-left: -12px; }
 }
 
 @media (max-width: 760px) {
