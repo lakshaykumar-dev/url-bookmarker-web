@@ -19,11 +19,11 @@ self.addEventListener('fetch', e => {
     e.respondWith(fetch(req).then(res => put('/', res)).catch(() => caches.match('/')));
     return;
   }
-  // Built files have the hash in their name, so a saved copy is always right. Photos and site icons rarely change.
-  // Cross-site photos and icons load as <img>, which gives "opaque" responses that put() skips, so in practice
+  // Built files have the hash in their name, so a saved copy is always right. Site icons rarely change.
+  // Cross-site icons load as <img>, which gives "opaque" responses that put() skips, so in practice
   // only this site's own files are kept. ponytail: caching opaque ones needs a size cap (Chrome counts each as MBs).
   const keep = (url.origin === location.origin && (url.pathname.startsWith('/_next/static/') || /^\/(icon|apple-touch)/.test(url.pathname)))
-    || url.hostname === 'images.unsplash.com' || (url.hostname === 'www.google.com' && url.pathname.startsWith('/s2/favicons'));
+    || (url.hostname === 'www.google.com' && url.pathname.startsWith('/s2/favicons'));
   if (keep) e.respondWith(caches.match(req).then(hit => hit || fetch(req).then(res => put(req, res))));
   // Everything else (sign-in, sync, /api/title) always goes to the network.
 });
