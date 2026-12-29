@@ -127,6 +127,7 @@ body[data-theme="night"] select option { background: #1c233d; color: #f1f4ee; }
 .input-wrap.loading > .i { animation: spin .9s linear infinite; color: var(--accent); }
 .field-error { margin: 0; font-size: var(--t1); font-weight: 600; color: var(--danger); }
 .input-wrap.pw input { padding-left: 12px; padding-right: 46px; }
+.input-wrap:has(> .i, > .favimg).pw input { padding-left: 38px; padding-right: 44px; }
 .input-wrap.pw input::-ms-reveal,
 .input-wrap.pw input::-ms-clear { display: none; }
 .pw-eye { position: absolute; right: 3px; width: 36px; height: 34px; display: grid; place-items: center; padding: 0; color: var(--muted); border: 0; border-radius: 6px; background: none; }
@@ -313,6 +314,33 @@ main { min-width: 0; padding: 4px 4px 56px; }
 .folder-pick button[aria-checked="true"] { color: #fff; border-color: var(--accent); background: var(--accent); }
 .folder-pick button.new { border-style: dashed; color: var(--muted); }
 .folder-filter { height: 34px !important; }
+
+/* ---------- Radix Dialog (Add / Edit link modal) ---------- */
+.dialog-overlay {
+  position: fixed; inset: 0; z-index: 60;
+  background: rgba(15, 18, 28, 0.36); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  animation: fade-in .18s ease;
+}
+.dialog-content {
+  position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 61;
+  width: min(480px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow-y: auto;
+  padding: 24px; border-radius: 22px;
+  background: var(--glass-bg-strong); backdrop-filter: blur(26px) saturate(140%); -webkit-backdrop-filter: blur(26px) saturate(140%);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 24px 60px rgba(15, 18, 28, 0.28);
+  animation: dialog-in .2s var(--ease); outline: none;
+}
+.dialog-form { display: grid; gap: 16px; }
+.dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.dialog-title { margin: 0; font-family: var(--font-serif), Georgia, serif; font-size: 28px; font-weight: 400; line-height: 1.1; }
+.dialog-desc { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+.link-preview-card {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+  border-radius: 14px; background: var(--glass-input-bg); border: 1px solid var(--glass-border);
+}
+.link-preview-card .info { flex: 1; min-width: 0; }
+.preview-title { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@keyframes dialog-in { from { opacity: 0; transform: translate(-50%, -47%) scale(.97); } }
 
 /* ---------- Home ---------- */
 .home { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 268px; grid-template-areas: "hello hello" "main side"; gap: 18px 20px; align-items: start; }

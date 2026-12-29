@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Sunrise, Sun, Sunset, Moon } from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { Sunrise, Sun, Sunset, Moon, ClipboardPaste, X } from 'lucide-react';
 import { supabase, EMPTY, stampChanges, syncWith, mergeSync, fingerprint } from '../lib/sync';
 import { Sprite, I } from '../lib/icons';
 import { Favicon, host, safeHref } from './favicon';
@@ -433,35 +434,91 @@ function App({ user, theme, setTheme }) {
       )}
       <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={importJson} />
       {(panel === 'add' || panel === 'edit') && (
-        <form className="panel" data-panel onSubmit={saveLink} aria-labelledby="add-h" noValidate>
-          <div className="panel-head">
-            <h2 id="add-h">{panel === 'edit' ? 'Edit link' : 'Add a link'}</h2>
-            <button className="icon-btn" type="button" aria-label="Close" onClick={closePanel}><I n="x" /></button>
-          </div>
-          <label className="field">
-            <span className="lbl">Address</span>
-            <span className="input-wrap">
-              {webAddress(adding.url) ? <Favicon key={host(webAddress(adding.url))} url={webAddress(adding.url)} icon={adding.iconFor === webAddress(adding.url) ? adding.icon : undefined} /> : <I n="link" />}
-              <input autoFocus={panel === 'add'} required inputMode="url" autoComplete="off" spellCheck="false" placeholder="Paste or type a web address" value={adding.url}
-                aria-invalid={!!adding.error} aria-describedby={adding.error ? 'add-err' : undefined}
-                onChange={e => setAdding(a => ({ ...a, url: e.target.value, error: '' }))} />
-            </span>
-          </label>
-          <label className="field">
-            <span className="lbl">Title <span className="opt" aria-live="polite">{adding.looking ? 'reading the page…' : adding.auto ? 'from the page' : 'optional'}</span></span>
-            <span className={`input-wrap${adding.looking ? ' loading' : ''}`}>
-              <I n={adding.looking ? 'sync' : 'pencil'} />
-              <input autoFocus={panel === 'edit'} autoComplete="off" maxLength={300} value={adding.title} placeholder="Filled in from the page"
-                onChange={e => setAdding(a => ({ ...a, title: e.target.value, auto: false }))} />
-            </span>
-          </label>
-          <FolderPick folders={folders} adding={adding} setAdding={setAdding} />
-          {adding.error && <p className="field-error" id="add-err" role="alert">{adding.error}</p>}
-          <div className="panel-buttons">
-            <button className="btn" type="button" onClick={closePanel}>Cancel</button>
-            <button className="btn primary" type="submit" disabled={!webAddress(adding.url) || !adding.folder.trim()}>{panel === 'edit' ? 'Save changes' : 'Save link'}</button>
-          </div>
-        </form>
+        <Dialog.Root open onOpenChange={open => { if (!open) closePanel(); }}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="dialog-overlay" />
+            <Dialog.Content className="dialog-content" aria-describedby="add-desc">
+              <form onSubmit={saveLink} noValidate className="dialog-form">
+                <div className="dialog-head">
+                  <div>
+                    <Dialog.Title className="dialog-title">{panel === 'edit' ? 'Edit link' : 'Add a link'}</Dialog.Title>
+                    <Dialog.Description id="add-desc" className="dialog-desc">
+                      {panel === 'edit' ? 'Update the web address, title, or folder.' : 'Paste any URL and we will read its title and icon automatically.'}
+                    </Dialog.Description>
+                  </div>
+                  <Dialog.Close asChild>
+                    <button className="icon-btn" type="button" aria-label="Close"><X size={18} /></button>
+                  </Dialog.Close>
+                </div>
+
+                {webAddress(adding.url) && (
+                  <div className="link-preview-card">
+                    <span className="fav">
+                      <Favicon key={host(webAddress(adding.url))} url={webAddress(adding.url)} icon={adding.iconFor === webAddress(adding.url) ? adding.icon : undefined} />
+                    </span>
+                    <div className="info">
+                      <div className="preview-title">{adding.looking ? 'Reading page title…' : adding.title || host(webAddress(adding.url))}</div>
+                      <div className="meta">{host(webAddress(adding.url))}</div>
+                    </div>
+                  </div>
+                )}
+
+                <label className="field">
+                  <span className="lbl">Web address</span>
+                  <span className="input-wrap pw">
+                    {webAddress(adding.url) ? <Favicon key={`in-${host(webAddress(adding.url))}`} url={webAddress(adding.url)} icon={adding.iconFor === webAddress(adding.url) ? adding.icon : undefined} /> : <I n="link" />}
+                    <input
+                      autoFocus={panel === 'add'} required inputMode="url" autoComplete="off" spellCheck="false"
+                      placeholder="https://example.com" value={adding.url}
+                      aria-invalid={!!adding.error} aria-describedby={adding.error ? 'add-err' : undefined}
+                      onChange={e => setAdding(a => ({ ...a, url: e.target.value, error: '' }))}
+                    />
+                    {panel === 'add' && !adding.url && (
+                      <button
+                        type="button"
+                        className="pw-eye"
+                        title="Paste from clipboard"
+                        aria-label="Paste from clipboard"
+                        onClick={async () => {
+                          try {
+                            const txt = (await navigator.clipboard.readText()).trim();
+                            if (txt) setAdding(a => ({ ...a, url: txt, error: '' }));
+                          } catch { toast('Clipboard access was blocked by the browser.'); }
+                        }}
+                      >
+                        <ClipboardPaste size={15} />
+                      </button>
+                    )}
+                  </span>
+                </label>
+
+                <label className="field">
+                  <span className="lbl">Title <span className="opt" aria-live="polite">{adding.looking ? 'reading the page…' : adding.auto ? 'from the page' : 'optional'}</span></span>
+                  <span className={`input-wrap${adding.looking ? ' loading' : ''}`}>
+                    <I n={adding.looking ? 'sync' : 'pencil'} />
+                    <input
+                      autoFocus={panel === 'edit'} autoComplete="off" maxLength={300}
+                      value={adding.title} placeholder="Filled in automatically from the page"
+                      onChange={e => setAdding(a => ({ ...a, title: e.target.value, auto: false }))}
+                    />
+                  </span>
+                </label>
+
+                <FolderPick folders={folders} adding={adding} setAdding={setAdding} />
+                {adding.error && <p className="field-error" id="add-err" role="alert">{adding.error}</p>}
+
+                <div className="panel-buttons">
+                  <Dialog.Close asChild>
+                    <button className="btn" type="button">Cancel</button>
+                  </Dialog.Close>
+                  <button className="btn primary" type="submit" disabled={!webAddress(adding.url) || !adding.folder.trim()}>
+                    {panel === 'edit' ? 'Save changes' : 'Save link'}
+                  </button>
+                </div>
+              </form>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
       )}
 
       <div className="layout">
