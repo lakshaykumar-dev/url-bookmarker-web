@@ -124,6 +124,8 @@ body[data-theme="night"] .link-btn { color: #b8e094; }
 .input-wrap.loading > .i { animation: spin .9s linear infinite; color: var(--accent); }
 .field-error { margin: 0; font-size: var(--t1); font-weight: 600; color: var(--danger); }
 .input-wrap.pw input { padding-left: 12px; padding-right: 46px; }
+.input-wrap.pw input::-ms-reveal,
+.input-wrap.pw input::-ms-clear { display: none; }
 .pw-eye { position: absolute; right: 3px; width: 36px; height: 34px; display: grid; place-items: center; padding: 0; color: var(--muted); border: 0; border-radius: 6px; background: none; }
 
 /* ---------- Shell: Top Bar inside Main ---------- */
