@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { Sunrise, Sun, Sunset, Moon } from 'lucide-react';
 import { supabase, EMPTY, stampChanges, syncWith, mergeSync, fingerprint } from '../lib/sync';
 import { Sprite, I } from '../lib/icons';
 import { Favicon, host, safeHref } from './favicon';
@@ -492,8 +493,14 @@ function App({ user, theme, setTheme }) {
             </form>
             <div className="head-actions">
               <div className="theme-switcher" role="group" aria-label="Time of day theme">
-                {[['auto', 'Auto', 'Auto'], ['dawn', '☀️', 'Dawn'], ['day', '🌞', 'Day'], ['dusk', '🌇', 'Dusk'], ['night', '🌙', 'Night']].map(([id, icon, label]) => (
-                  <button key={id} type="button" className={`theme-btn${theme === id ? ' active' : ''}`} title={label} onClick={() => setTheme(id)}>{icon}</button>
+                {[
+                  ['auto', 'Auto', 'Auto'],
+                  ['dawn', <Sunrise key="d" size={15} />, 'Dawn'],
+                  ['day', <Sun key="s" size={15} />, 'Day'],
+                  ['dusk', <Sunset key="u" size={15} />, 'Dusk'],
+                  ['night', <Moon key="m" size={15} />, 'Night'],
+                ].map(([id, icon, label]) => (
+                  <button key={id} type="button" className={`theme-btn${theme === id ? ' active' : ''}`} title={label} aria-label={label} onClick={() => setTheme(id)}>{icon}</button>
                 ))}
               </div>
               <button className="btn primary add-btn" data-panel-btn aria-expanded={panel === 'add'} onClick={openAdd}><I n="plus" /><span>Add link</span></button>

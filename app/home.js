@@ -1,6 +1,8 @@
 'use client';
 // Home: greeting and time, then Frequently used and recently saved, with world clocks in a side rail (above the links on narrow screens).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import * as Select from '@radix-ui/react-select';
+import { ChevronDown, Check } from 'lucide-react';
 import { I } from '../lib/icons';
 import { Favicon, host, safeHref } from './favicon';
 import { lineOf } from './page';
@@ -39,18 +41,7 @@ export default function Home({ data, update, top, track, forget, toast, openAdd,
   const [motto, setMotto] = useState('Optimistic');
   const [quickUrl, setQuickUrl] = useState('');
   const [quickFolder, setQuickFolder] = useState('');
-  const [folderOpen, setFolderOpen] = useState(false);
   const [quickTodo, setQuickTodo] = useState('');
-  const folderDropRef = useRef();
-
-  useEffect(() => {
-    if (!folderOpen) return;
-    const onDown = e => { if (!folderDropRef.current?.contains(e.target)) setFolderOpen(false); };
-    const onKey = e => { if (e.key === 'Escape') setFolderOpen(false); };
-    document.addEventListener('pointerdown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
-  }, [folderOpen]);
   // The time shows minutes, so checking every 15 s is plenty.
   useEffect(() => {
     setNow(new Date());
@@ -170,37 +161,32 @@ export default function Home({ data, update, top, track, forget, toast, openAdd,
             <div className="quick-stack">
               <input className="input" type="text" inputMode="url" placeholder="Paste web address (e.g. react.dev)" value={quickUrl} onChange={e => setQuickUrl(e.target.value)} />
               <div className="quick-row">
-                <div className="folder-dd" ref={folderDropRef}>
-                  <button
-                    type="button"
-                    className="input folder-dd-btn"
-                    aria-haspopup="listbox"
-                    aria-expanded={folderOpen}
-                    onClick={() => setFolderOpen(o => !o)}
-                  >
-                    <span className="line" style={{ '--line': lineOf(selectedFolder) }} aria-hidden="true" />
-                    <span className="folder-dd-label">{selectedFolder}</span>
-                    <svg className={`folder-dd-chev${folderOpen ? ' open' : ''}`} width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
-                  </button>
-                  {folderOpen && (
-                    <ul className="folder-dd-menu" role="listbox" aria-label="Choose folder">
-                      {folders.map(f => (
-                        <li key={f}>
-                          <button
-                            type="button"
-                            role="option"
-                            aria-selected={f === selectedFolder}
-                            onClick={() => { setQuickFolder(f); setFolderOpen(false); }}
-                          >
+                <Select.Root value={selectedFolder} onValueChange={setQuickFolder}>
+                  <Select.Trigger className="radix-select-trigger" aria-label="Folder">
+                    <span className="radix-select-val">
+                      <span className="line" style={{ '--line': lineOf(selectedFolder) }} aria-hidden="true" />
+                      <Select.Value />
+                    </span>
+                    <Select.Icon className="radix-select-chev">
+                      <ChevronDown size={15} />
+                    </Select.Icon>
+                  </Select.Trigger>
+                  <Select.Portal>
+                    <Select.Content className="radix-select-content" position="popper" sideOffset={6}>
+                      <Select.Viewport className="radix-select-viewport">
+                        {folders.map(f => (
+                          <Select.Item key={f} value={f} className="radix-select-item">
                             <span className="line" style={{ '--line': lineOf(f) }} aria-hidden="true" />
-                            <span>{f}</span>
-                            {f === selectedFolder && <I n="check" />}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
+                            <Select.ItemText>{f}</Select.ItemText>
+                            <Select.ItemIndicator className="radix-select-check">
+                              <Check size={14} />
+                            </Select.ItemIndicator>
+                          </Select.Item>
+                        ))}
+                      </Select.Viewport>
+                    </Select.Content>
+                  </Select.Portal>
+                </Select.Root>
                 <button className="btn primary" type="submit">Add link</button>
               </div>
             </div>
