@@ -149,19 +149,20 @@ export default function Home({ data, update, top, track, forget, toast, openAdd,
           </div>
         </div>
       </div>
-      <div className="scenic-spacer" aria-hidden="true" />
       <div className="home-main">
 
         {/* Quick Add & Quick Checklist Row */}
         <div className="home-quick-grid">
           <form className="glass-card-panel" onSubmit={handleQuickAdd}>
             <div className="quick-head"><h2>Quick add link</h2></div>
-            <div className="quick-row">
-              <input className="input" type="text" inputMode="url" placeholder="Paste URL..." value={quickUrl} onChange={e => setQuickUrl(e.target.value)} />
-              <select className="input quick-select" value={selectedFolder} onChange={e => setQuickFolder(e.target.value)} aria-label="Folder">
-                {folders.map(f => <option key={f} value={f}>{f}</option>)}
-              </select>
-              <button className="btn primary" type="submit">Add</button>
+            <div className="quick-stack">
+              <input className="input" type="text" inputMode="url" placeholder="Paste web address (e.g. react.dev)" value={quickUrl} onChange={e => setQuickUrl(e.target.value)} />
+              <div className="quick-row">
+                <select className="input quick-select" value={selectedFolder} onChange={e => setQuickFolder(e.target.value)} aria-label="Folder">
+                  {folders.map(f => <option key={f} value={f}>{f}</option>)}
+                </select>
+                <button className="btn primary" type="submit">Add link</button>
+              </div>
             </div>
           </form>
 

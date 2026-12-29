@@ -509,7 +509,7 @@ function App({ user, theme, setTheme }) {
             <Home data={data} update={update} top={top} track={track} forget={forget} toast={toast} openAdd={openAdd} openImport={() => fileRef.current.click()} loaded={loaded} progressPct={progressPct} todosDone={todosDone} todosTotal={todosTotal}>
               {data.bookmarks.length > 0 && (
                 <section className="section">
-                  <h2>Recently saved <button className="link-btn" style={{ fontSize: 12, marginLeft: 'auto' }} onClick={() => select(ALL)}>All links</button></h2>
+                  <h2>Recently saved <button className="btn small" style={{ marginLeft: 'auto' }} onClick={() => select(ALL)}>All links</button></h2>
                   <ul className="links">{data.bookmarks.map((b, i) => [b, i]).sort(([a], [b]) => String(b.savedAt || '').localeCompare(String(a.savedAt || ''))).slice(0, 6).map(r => row(r, true))}</ul>
                 </section>
               )}
