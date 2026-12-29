@@ -357,8 +357,18 @@ body[data-theme="night"] .ring-bg { stroke: rgba(255,255,255,0.14); }
 .quick-head small { font-size: 12px; color: var(--muted); }
 .quick-stack { display: grid; gap: 8px; }
 .quick-row { display: flex; align-items: center; gap: 8px; }
-.quick-row .input { height: 38px; flex: 1; min-width: 0; }
-.quick-select { flex: 1 !important; min-width: 0; height: 38px; text-overflow: ellipsis; white-space: nowrap; }
+.quick-row .input { height: 38px; flex: 1; min-width: 0; font-size: 13px; }
+.quick-row .btn { height: 38px; font-size: 13px; }
+.quick-select {
+  flex: 1 !important; min-width: 0; height: 38px; padding: 0 32px 0 12px !important;
+  line-height: 36px; font-size: 13px; text-overflow: ellipsis; white-space: nowrap;
+  appearance: none; -webkit-appearance: none; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23545b4f' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 11px center;
+}
+body[data-theme="night"] .quick-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23b8c1b2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
 .quick-todos { list-style: none; margin: 2px 0 0; padding: 0; display: grid; gap: 6px; }
 .quick-todos li label { display: flex; align-items: center; gap: 9px; font-size: 13px; cursor: pointer; }
 .quick-todos li input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
