@@ -31,7 +31,7 @@ function zoneInfo(tz) {
 const validTz = tz => { try { fmt(tz); return true; } catch { return false; } };
 const cityOf = tz => tz.split('/').pop().replace(/_/g, ' ');
 
-export default function Home({ data, update, top, track, forget, toast, openAdd, openImport, loaded, children }) {
+export default function Home({ data, update, top, track, forget, toast, openAdd, openImport, loaded, progressPct = 0, todosDone = 0, todosTotal = 0, children }) {
   const [now, setNow] = useState(null);
   const [settings, setSettings] = useState(false);
   const [tzInput, setTzInput] = useState('');
@@ -64,12 +64,35 @@ export default function Home({ data, update, top, track, forget, toast, openAdd,
   const others = zones.map(z => [z, zoneInfo(z.tz)]).filter(([, i]) => i.offset !== 'Same as you');
   const empty = loaded && !data.bookmarks.length;
 
+  const circumference = 97.4;
+  const ringOffset = (circumference - (progressPct / 100) * circumference).toFixed(1);
+
   return (
     <div className="home">
       <div className="hello">
-        <h1>{greet}</h1>
-        <div className="when"><b>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</b><span>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</span></div>
+        <div className="hello-text">
+          <div className="when"><span>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span> &middot; <b>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</b></div>
+          <h1>{greet}</h1>
+        </div>
+        <div className="hello-stats">
+          <div className="stat-pill"><span>{data.bookmarks.length} links</span></div>
+          <div className="stat-pill"><span>{data.folders.length} folders</span></div>
+          <div className="progress-mini">
+            <div className="ring-wrap">
+              <svg className="ring-svg" viewBox="0 0 36 36">
+                <circle className="ring-bg" cx="18" cy="18" r="15.5" />
+                <circle className="ring-fill" cx="18" cy="18" r="15.5" strokeDasharray="97.4" strokeDashoffset={ringOffset} />
+              </svg>
+              <span className="ring-text">{progressPct}%</span>
+            </div>
+            <div className="progress-meta">
+              <strong>{todosDone} of {todosTotal} done</strong>
+              <span>{todosTotal === 0 ? 'Add a task to climb' : todosDone === todosTotal ? 'Summit reached!' : `${todosTotal - todosDone} more to the top.`}</span>
+            </div>
+          </div>
+        </div>
       </div>
+      <div className="scenic-spacer" aria-hidden="true" />
       <div className="home-main">
 
         {empty && (

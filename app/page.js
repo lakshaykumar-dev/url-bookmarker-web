@@ -6,6 +6,7 @@ import { Favicon, host, safeHref } from './favicon';
 import Home from './home';
 import Notes from './notes';
 import Login from './login';
+import Scenery, { resolveTheme } from './scenery';
 
 const ALL = '\0all', HOME = '\0home', TODO = '\0todo', NOTES = '\0notes';
 const folderOf = b => b.folder || 'Unsorted';
@@ -28,22 +29,44 @@ const Line = ({ f, lg }) => <span className={`line${lg ? ' lg' : ''}`} style={{ 
 
 export default function Page() {
   const [session, setSession] = useState();
+  const [theme, setTheme] = useState('dusk');
+
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem('bm_theme');
+      if (saved) setTheme(saved);
+    } catch {}
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     // Offline support for the installed app. Not in development: it would serve stale builds while you edit.
     if (process.env.NODE_ENV === 'production' && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    const resolved = resolveTheme(theme);
+    document.body.setAttribute('data-theme', resolved === 'night' ? 'night' : 'light');
+    try { localStorage.setItem('bm_theme', theme); } catch {}
+  }, [theme]);
+
   return (
     <>
       <Sprite />
-      {session === undefined ? null : session ? <App key={session.user.id} user={session.user} /> : <Login />}
+      {session === undefined ? (
+        <Scenery theme={theme} progressPct={0} />
+      ) : session ? (
+        <App key={session.user.id} user={session.user} theme={theme} setTheme={setTheme} />
+      ) : (
+        <>
+          <Scenery theme={theme} progressPct={0} />
+          <Login />
+        </>
+      )}
     </>
   );
 }
 
-function App({ user }) {
+function App({ user, theme, setTheme }) {
   const [data, setData] = useState(EMPTY);
   const ref = useRef(EMPTY);
   const [status, setStatus] = useState({});
@@ -380,28 +403,13 @@ function App({ user }) {
   const err = status.error, time = status.at && new Date(status.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const syncText = syncing ? 'Syncing…' : err ? 'Not synced' : time ? `Synced ${time}` : 'Syncing…';
   const linkView = !homeMode && !(!q && (view === TODO || view === NOTES));
+  const todosTotal = data.todos.length;
+  const todosDone = data.todos.filter(t => t.done).length;
+  const progressPct = todosTotal ? Math.round((todosDone / todosTotal) * 100) : 0;
 
   return (
     <>
-      <header className="shell-head">
-        <div className="brand"><img src="/icon-192.png" alt="" /><span className="brand-name"><b>Bookmarks</b><small>Developed by Lakshay</small></span></div>
-        <form className="search" role="search" onSubmit={e => e.preventDefault()}>
-          <I n="search" />
-          <input id="q" type="search" placeholder="Search links" aria-label="Search links by title, address or folder" autoComplete="off"
-            value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Escape' && setQ('')} />
-          <kbd>/</kbd>
-        </form>
-        <div className="head-actions">
-          <button className="btn primary add-btn" data-panel-btn aria-expanded={panel === 'add'} onClick={openAdd}><I n="plus" /><span>Add link</span></button>
-          <button className="btn account-btn" data-panel-btn aria-expanded={panel === 'account'} aria-label={`Account and sync: ${err ? `not synced, ${err}` : syncText}`}
-            onClick={e => openPanel('account', e)}>
-            <span className={`sync-dot${syncing ? ' busy' : err ? ' err' : ''}`} aria-hidden="true" />
-            <span className="state">{syncText}</span>
-            <I n="user" />
-          </button>
-        </div>
-      </header>
-
+      <Scenery theme={theme} progressPct={progressPct} />
       {panel === 'account' && (
         <div className="panel" data-panel role="dialog" aria-labelledby="acct-h">
           <div className="panel-head"><h2 id="acct-h">Your account</h2><button className="icon-btn" aria-label="Close" onClick={closePanel}><I n="x" /></button></div>
@@ -457,16 +465,48 @@ function App({ user }) {
 
       <div className="layout">
         <nav className="side" aria-label="Views and folders">
+          <div className="side-brand">
+            <div className="side-year">2027</div>
+            <div className="side-sub">BOOKMARKS</div>
+          </div>
           {navItem(HOME, 'Home', null, 'home')}
           {navItem(ALL, 'All links', data.bookmarks.length, 'all')}
           {navItem(TODO, 'To-do', data.todos.filter(t => !t.done).length || null, 'todo')}
           {navItem(NOTES, 'Notes', data.notes.length || null, 'note')}
           <h2 className="side-label" title="Drag a folder to reorder, or Alt+Up / Alt+Down">Folders</h2>
-          {folders.map(f => navItem(f, f, data.bookmarks.filter(x => folderOf(x) === f).length, null, folderProps(f)))}
+          <div className="side-folders">
+            {folders.map(f => navItem(f, f, data.bookmarks.filter(x => folderOf(x) === f).length, null, folderProps(f)))}
+          </div>
+          <div className="side-footer">
+            <span className={`sync-dot${syncing ? ' busy' : err ? ' err' : ''}`} aria-hidden="true" />
+            <span>{syncText}</span>
+          </div>
         </nav>
         <main>
+          <header className="shell-head">
+            <form className="search" role="search" onSubmit={e => e.preventDefault()}>
+              <I n="search" />
+              <input id="q" type="search" placeholder="Search links" aria-label="Search links by title, address or folder" autoComplete="off"
+                value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Escape' && setQ('')} />
+              <kbd>/</kbd>
+            </form>
+            <div className="head-actions">
+              <div className="theme-switcher" role="group" aria-label="Time of day theme">
+                {[['auto', 'Auto', 'Auto'], ['dawn', '☀️', 'Dawn'], ['day', '🌞', 'Day'], ['dusk', '🌇', 'Dusk'], ['night', '🌙', 'Night']].map(([id, icon, label]) => (
+                  <button key={id} type="button" className={`theme-btn${theme === id ? ' active' : ''}`} title={label} onClick={() => setTheme(id)}>{icon}</button>
+                ))}
+              </div>
+              <button className="btn primary add-btn" data-panel-btn aria-expanded={panel === 'add'} onClick={openAdd}><I n="plus" /><span>Add link</span></button>
+              <button className="btn account-btn" data-panel-btn aria-expanded={panel === 'account'} aria-label={`Account and sync: ${err ? `not synced, ${err}` : syncText}`}
+                onClick={e => openPanel('account', e)}>
+                <span className={`sync-dot${syncing ? ' busy' : err ? ' err' : ''}`} aria-hidden="true" />
+                <span className="state">{syncText}</span>
+                <I n="user" />
+              </button>
+            </div>
+          </header>
           {homeMode ? (
-            <Home data={data} update={update} top={top} track={track} forget={forget} toast={toast} openAdd={openAdd} openImport={() => fileRef.current.click()} loaded={loaded}>
+            <Home data={data} update={update} top={top} track={track} forget={forget} toast={toast} openAdd={openAdd} openImport={() => fileRef.current.click()} loaded={loaded} progressPct={progressPct} todosDone={todosDone} todosTotal={todosTotal}>
               {data.bookmarks.length > 0 && (
                 <section className="section">
                   <h2>Recently saved <button className="link-btn" style={{ fontSize: 12, marginLeft: 'auto' }} onClick={() => select(ALL)}>All links</button></h2>
