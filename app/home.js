@@ -35,8 +35,17 @@ export default function Home({ data, update, top, track, forget, toast, openAdd,
   const [now, setNow] = useState(null);
   const [settings, setSettings] = useState(false);
   const [tzInput, setTzInput] = useState('');
+  const [motto, setMotto] = useState('Optimistic');
+  const [quickUrl, setQuickUrl] = useState('');
+  const [quickFolder, setQuickFolder] = useState('');
+  const [quickTodo, setQuickTodo] = useState('');
   // The time shows minutes, so checking every 15 s is plenty.
-  useEffect(() => { setNow(new Date()); const t = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    setNow(new Date());
+    try { const m = localStorage.getItem('bm_motto'); if (m) setMotto(m); } catch {}
+    const t = setInterval(() => setNow(new Date()), 15000);
+    return () => clearInterval(t);
+  }, []);
   useEffect(() => {
     if (!settings) return;
     const key = e => e.key === 'Escape' && setSettings(false);
@@ -66,6 +75,35 @@ export default function Home({ data, update, top, track, forget, toast, openAdd,
 
   const circumference = 97.4;
   const ringOffset = (circumference - (progressPct / 100) * circumference).toFixed(1);
+  const folders = data.folders?.length ? data.folders : ['Daily'];
+  const selectedFolder = quickFolder && folders.includes(quickFolder) ? quickFolder : folders[0];
+
+  const handleQuickAdd = e => {
+    e.preventDefault();
+    let u = quickUrl.trim();
+    if (!u) return;
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = `https://${u}`;
+    try {
+      const parsed = new URL(u);
+      const title = parsed.hostname.replace(/^www\./, '');
+      update(s => ({
+        folders: s.folders.includes(selectedFolder) ? s.folders : [...s.folders, selectedFolder],
+        bookmarks: [{ url: u, title, folder: selectedFolder, savedAt: new Date().toISOString() }, ...s.bookmarks],
+      }));
+      setQuickUrl('');
+      toast(`Saved ${title} to ${selectedFolder}`);
+    } catch {
+      toast('Enter a valid web address');
+    }
+  };
+
+  const handleQuickTodo = e => {
+    e.preventDefault();
+    const text = quickTodo.trim();
+    if (!text) return;
+    update(s => ({ todos: [{ id: crypto.randomUUID(), text, done: false, at: new Date().toISOString() }, ...s.todos] }));
+    setQuickTodo('');
+  };
 
   return (
     <div className="home">
@@ -73,6 +111,25 @@ export default function Home({ data, update, top, track, forget, toast, openAdd,
         <div className="hello-text">
           <div className="when"><span>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</span> &middot; <b>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</b></div>
           <h1>{greet}</h1>
+          <p className="motto-line">
+            My focus is{' '}
+            <span
+              className="motto-word"
+              contentEditable
+              suppressContentEditableWarning
+              spellCheck={false}
+              title="Click to edit"
+              onBlur={e => {
+                const next = e.currentTarget.textContent.trim() || 'Optimistic';
+                setMotto(next);
+                try { localStorage.setItem('bm_motto', next); } catch {}
+              }}
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }}
+            >
+              {motto}
+            </span>{' '}
+            <span aria-hidden="true" style={{ opacity: 0.55, fontSize: 12 }}>&#9998;</span>
+          </p>
         </div>
         <div className="hello-stats">
           <div className="stat-pill"><span>{data.bookmarks.length} links</span></div>
@@ -94,6 +151,43 @@ export default function Home({ data, update, top, track, forget, toast, openAdd,
       </div>
       <div className="scenic-spacer" aria-hidden="true" />
       <div className="home-main">
+
+        {/* Quick Add & Quick Checklist Row */}
+        <div className="home-quick-grid">
+          <form className="glass-card-panel" onSubmit={handleQuickAdd}>
+            <div className="quick-head"><h2>Quick add link</h2></div>
+            <div className="quick-row">
+              <input className="input" type="text" inputMode="url" placeholder="Paste URL (e.g. react.dev)" value={quickUrl} onChange={e => setQuickUrl(e.target.value)} />
+              <select className="input quick-select" value={selectedFolder} onChange={e => setQuickFolder(e.target.value)} aria-label="Folder">
+                {folders.map(f => <option key={f} value={f}>{f}</option>)}
+              </select>
+              <button className="btn primary" type="submit">Add</button>
+            </div>
+          </form>
+
+          <div className="glass-card-panel">
+            <div className="quick-head">
+              <h2>Today&apos;s checklist</h2>
+              <small>{todosDone} of {todosTotal} done</small>
+            </div>
+            <form className="quick-row" onSubmit={handleQuickTodo}>
+              <input className="input" type="text" placeholder="Add a to-do..." value={quickTodo} onChange={e => setQuickTodo(e.target.value)} />
+              <button className="btn primary" type="submit">Add</button>
+            </form>
+            {data.todos.length > 0 && (
+              <ul className="quick-todos">
+                {data.todos.slice(0, 4).map(t => (
+                  <li key={t.id} className={t.done ? 'done' : ''}>
+                    <label>
+                      <input type="checkbox" checked={!!t.done} onChange={e => update(s => ({ todos: s.todos.map(x => (x.id === t.id ? { ...x, done: e.target.checked } : x)) }))} />
+                      <span>{t.text}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
 
         {empty && (
           <section className="start">
