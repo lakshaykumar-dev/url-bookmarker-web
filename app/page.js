@@ -151,10 +151,12 @@ function App({ user, theme, setTheme }) {
   }, []);
 
   // Clicking outside a panel, or Esc, closes it (focus goes back to the button that opened it). '/' focuses search.
+  // Radix Dialog manages outside-click and Escape for 'add'/'edit', so skip the global listener for those.
   useEffect(() => {
-    const down = e => { if (!e.target.closest('[data-panel], [data-panel-btn]')) setPanel(null); };
+    const isDialog = panel === 'add' || panel === 'edit';
+    const down = e => { if (!isDialog && !e.target.closest('[data-panel], [data-panel-btn]')) setPanel(null); };
     const key = e => {
-      if (e.key === 'Escape' && panel) closePanel();
+      if (!isDialog && e.key === 'Escape' && panel) closePanel();
       const a = document.activeElement;
       if (e.key === '/' && !/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && !a.isContentEditable) { e.preventDefault(); document.getElementById('q').focus(); }
     };
