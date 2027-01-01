@@ -87,6 +87,8 @@ input::placeholder { color: var(--muted); opacity: 1; }
   --far-ground: #b1c787; --far-end: #a0b67c;
   --field-a: #94aa6c; --field-b: #84985d; --field-c: #7c8e52;
   --path: #b2bb77; --marker: #ae3151; --shirt: #b86a78; --field-ink: #657746;
+  --terrain-filter: none; --cloud: #f5edf8;
+  background: #cad0be;
 }
 .scenery-layer[data-season='winter'] {
   --sky-a: #c58cb6; --sky-b: #d498b3; --sky-c: #e9b3b0;
@@ -99,6 +101,7 @@ input::placeholder { color: var(--muted); opacity: 1; }
   --far-ground: #d3d9e0; --far-end: #b4c2d9;
   --field-a: #b3c5d8; --field-b: #a6b8ce; --field-c: #97a9c7;
   --path: #c7d4e2; --marker: #be3b71; --shirt: #99587b; --field-ink: #4b617c;
+  background: #c7cbd8;
 }
 .scenery-layer[data-season='summer'] {
   --sky-a: #7dbfc6; --sky-b: #a6d7cf; --sky-c: #ffe0b2;

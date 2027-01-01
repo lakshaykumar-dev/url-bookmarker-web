@@ -106,7 +106,7 @@ export default function Scenery({ theme = 'auto', season = 'auto', progressPct =
 
   return (
     <div className="scenery-layer" data-period={period} data-season={resolvedSeason} aria-hidden="true">
-      <svg className="mountains" viewBox="0 0 3024 1280" preserveAspectRatio="xMidYMid slice">
+      <svg className="mountains" viewBox="0 0 3024 1280" preserveAspectRatio="none">
         <defs>
           <linearGradient id="dawn" x2="0" y2="1">
             <stop stopColor="var(--sky-top)" />
