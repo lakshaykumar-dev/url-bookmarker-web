@@ -1,30 +1,30 @@
 /* Bookmarks — Scenic Glassmorphic Theme */
 :root {
-  --ink: #1e241b;
+  --ink: #201b2a;
   --ink-2: rgba(255, 255, 255, 0.72);
-  --ink-3: rgba(45, 59, 30, 0.14);
+  --ink-3: rgba(50, 57, 30, 0.14);
   --on-ink: #ffffff;
-  --on-ink-muted: #545b4f;
-  --ground: #e7bfd4;
-  --surface: rgba(255, 255, 255, 0.74);
+  --on-ink-muted: #443f50;
+  --ground: #dda4bb;
+  --surface: rgba(255, 255, 255, 0.72);
   --surface-2: rgba(255, 255, 255, 0.88);
-  --glass-bg: rgba(255, 255, 255, 0.74);
+  --glass-bg: rgba(255, 255, 255, 0.72);
   --glass-bg-strong: rgba(255, 255, 255, 0.88);
-  --glass-border: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(45, 35, 55, 0.13);
   --glass-input-bg: rgba(255, 255, 255, 0.78);
-  --text: #1e241b;
-  --muted: #545b4f;
-  --border: rgba(255, 255, 255, 0.58);
-  --border-strong: rgba(30, 36, 27, 0.16);
-  --accent: #2d3b1e;
-  --accent-hover: #212c15;
-  --accent-soft: rgba(45, 59, 30, 0.12);
-  --danger: #b91c1c;
-  --danger-soft: rgba(185, 28, 28, 0.1);
+  --text: #171321;
+  --muted: #443f50;
+  --border: rgba(45, 35, 55, 0.13);
+  --border-strong: rgba(45, 35, 55, 0.2);
+  --accent: #32391e;
+  --accent-hover: #242915;
+  --accent-soft: rgba(50, 57, 30, 0.11);
+  --danger: #942a3d;
+  --danger-soft: rgba(148, 42, 61, 0.1);
   --ok: #18794e;
   --warn: #9a6700;
   --radius: 18px;
-  --shadow-float: 0 14px 36px rgba(25, 20, 35, 0.14), 0 2px 8px rgba(25, 20, 35, 0.06);
+  --shadow-float: 0 12px 30px rgba(55, 34, 59, 0.12), 0 2px 6px rgba(55, 34, 59, 0.05);
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --side: 232px;
   --head: 56px;
@@ -79,6 +79,13 @@ input::placeholder { color: var(--muted); opacity: 1; }
   position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
 }
 .scenery-layer svg { width: 100%; height: 100%; display: block; }
+.drift { animation: drift 34s ease-in-out infinite alternate; }
+.drift.slow { animation-duration: 48s; animation-direction: alternate-reverse; }
+.twinkle { animation: twinkle 3.6s ease-in-out infinite; }
+.smoke { animation: smoke 6s ease-in-out infinite; }
+@keyframes drift { from { transform: translateX(-18px); } to { transform: translateX(22px); } }
+@keyframes twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes smoke { 0% { transform: translateY(0) scale(0.92); opacity: 0.55; } 100% { transform: translateY(-14px) scale(1.18); opacity: 0; } }
 
 /* ---------- Buttons ---------- */
 .btn {

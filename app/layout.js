@@ -1,8 +1,8 @@
-import { Poppins, Instrument_Serif, Silkscreen } from 'next/font/google';
+import { Manrope, Fraunces, Silkscreen } from 'next/font/google';
 import './globals.css';
 
-const sign = Poppins({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-sign', display: 'swap' });
-const serif = Instrument_Serif({ subsets: ['latin'], weight: ['400'], style: ['normal', 'italic'], variable: '--font-serif', display: 'swap' });
+const sign = Manrope({ subsets: ['latin'], weight: ['400', '500', '600', '700'], variable: '--font-sign', display: 'swap' });
+const serif = Fraunces({ subsets: ['latin'], weight: ['400', '600', '700'], style: ['normal', 'italic'], variable: '--font-serif', display: 'swap' });
 const pixel = Silkscreen({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-pixel', display: 'swap' });
 
 export const metadata = {
