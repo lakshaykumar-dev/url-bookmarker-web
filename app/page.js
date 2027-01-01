@@ -31,12 +31,15 @@ const Line = ({ f, lg }) => <span className={`line${lg ? ' lg' : ''}`} style={{ 
 
 export default function Page() {
   const [session, setSession] = useState();
-  const [theme, setTheme] = useState('dusk');
+  const [theme, setTheme] = useState('auto');
+  const [season, setSeason] = useState('auto');
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem('bm_theme');
       if (saved) setTheme(saved);
+      const savedSeason = localStorage.getItem('bm_season');
+      if (savedSeason) setSeason(savedSeason);
     } catch {}
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
@@ -51,16 +54,20 @@ export default function Page() {
     try { localStorage.setItem('bm_theme', theme); } catch {}
   }, [theme]);
 
+  useEffect(() => {
+    try { localStorage.setItem('bm_season', season); } catch {}
+  }, [season]);
+
   return (
     <>
       <Sprite />
       {session === undefined ? (
-        <Scenery theme={theme} progressPct={0} />
+        <Scenery theme={theme} season={season} progressPct={0} />
       ) : session ? (
-        <App key={session.user.id} user={session.user} theme={theme} setTheme={setTheme} />
+        <App key={session.user.id} user={session.user} theme={theme} setTheme={setTheme} season={season} setSeason={setSeason} />
       ) : (
         <>
-          <Scenery theme={theme} progressPct={0} />
+          <Scenery theme={theme} season={season} progressPct={0} />
           <Login />
         </>
       )}
@@ -68,7 +75,7 @@ export default function Page() {
   );
 }
 
-function App({ user, theme, setTheme }) {
+function App({ user, theme, setTheme, season, setSeason }) {
   const [data, setData] = useState(EMPTY);
   const ref = useRef(EMPTY);
   const [status, setStatus] = useState({});
@@ -413,7 +420,7 @@ function App({ user, theme, setTheme }) {
 
   return (
     <>
-      <Scenery theme={theme} progressPct={progressPct} />
+      <Scenery theme={theme} season={season} progressPct={progressPct} />
       {panel === 'account' && (
         <div className="panel" data-panel role="dialog" aria-labelledby="acct-h">
           <div className="panel-head"><h2 id="acct-h">Your account</h2><button className="icon-btn" aria-label="Close" onClick={closePanel}><I n="x" /></button></div>
@@ -536,6 +543,17 @@ function App({ user, theme, setTheme }) {
           <h2 className="side-label" title="Drag a folder to reorder, or Alt+Up / Alt+Down">Folders</h2>
           <div className="side-folders">
             {folders.map(f => navItem(f, f, data.bookmarks.filter(x => folderOf(x) === f).length, null, folderProps(f)))}
+          </div>
+          <div className="season-box" aria-label="Season">
+            <div className="season-head">
+              <span>Seasons</span>
+              <button type="button" className={`season-auto${season === 'auto' ? ' active' : ''}`} onClick={() => setSeason('auto')}>Auto</button>
+            </div>
+            <div className="season-grid">
+              {[['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']].map(([id, label]) => (
+                <button key={id} type="button" className={season === id ? 'active' : ''} onClick={() => setSeason(id)}>{label}</button>
+              ))}
+            </div>
           </div>
           <div className="side-footer">
             <span className={`sync-dot${syncing ? ' busy' : err ? ' err' : ''}`} aria-hidden="true" />

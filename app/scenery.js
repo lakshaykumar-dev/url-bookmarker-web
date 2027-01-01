@@ -15,6 +15,15 @@ export function resolveTheme(choice) {
   return 'night';
 }
 
+export function resolveSeason(choice) {
+  if (choice && choice !== 'auto') return choice;
+  const m = new Date().getMonth(); // 0 = Jan
+  if (m === 11 || m <= 1) return 'winter';
+  if (m >= 2 && m <= 4) return 'spring';
+  if (m >= 5 && m <= 7) return 'summer';
+  return 'autumn';
+}
+
 const trailCurves = [
   [1387, 1138, 1576, 1153, 1752, 1117, 1745, 1041],
   [1745, 1041, 1741, 986, 1390, 988, 1397, 903],
@@ -69,16 +78,34 @@ const flowerCoords = [
   [2556, 1180, 0.67], [2927, 1195, 0.87],
 ];
 
-export default function Scenery({ theme = 'dusk', progressPct = 0 }) {
-  const period = resolveTheme(theme); // 'dawn' | 'day' | 'dusk' | 'night'
+const OUTFITS = {
+  spring: { jacket: '#e97786', shade: '#b8446c', hat: '#efb7ac', trim: '#fff1db', pack: '#58786c', pants: '#393357' },
+  summer: { jacket: '#fff2c7', shade: '#f6a53b', hat: '#f7ce79', trim: '#fff4d6', pack: '#ac5746', pants: '#145262' },
+  autumn: { jacket: '#bb4a36', shade: '#803252', hat: '#f9b842', trim: '#ffe294', pack: '#49524c', pants: '#3a324c' },
+  winter: { jacket: '#ce4770', shade: '#932148', hat: '#554782', trim: '#ffebdd', pack: '#845442', pants: '#2c284a' },
+};
+
+export default function Scenery({ theme = 'auto', season = 'auto', progressPct = 0 }) {
+  const period = resolveTheme(theme);
+  const resolvedSeason = resolveSeason(season);
   const night = period === 'night';
   const clear = period === 'day';
+  const winter = resolvedSeason === 'winter';
+  const fireflies = resolvedSeason === 'summer';
+  const petal = resolvedSeason === 'spring';
   const value = Math.max(0, Math.min(1, progressPct / 100));
   const hiker = point(value);
   const pctLabel = value === 1 ? 'Summit!' : `${Math.round(value * 100)}%`;
+  const outfit = OUTFITS[resolvedSeason] || OUTFITS.winter;
+
+  const groveColors = resolvedSeason === 'spring'
+    ? ['#d886a7', '#f5b5ca', '#ffdee0']
+    : resolvedSeason === 'autumn'
+      ? ['#ad4633', '#dc6435', '#f69c47']
+      : ['#39735b', '#569650', '#90bc5d'];
 
   return (
-    <div className="scenery-layer" data-period={period} aria-hidden="true">
+    <div className="scenery-layer" data-period={period} data-season={resolvedSeason} aria-hidden="true">
       <svg className="mountains" viewBox="0 0 3024 1280" preserveAspectRatio="xMidYMid slice">
         <defs>
           <linearGradient id="dawn" x2="0" y2="1">
@@ -118,6 +145,13 @@ export default function Scenery({ theme = 'dusk', progressPct = 0 }) {
             <path fill="#292a18" d="M-5.25 116H5.25V150H-5.25Z" />
             <path fill="var(--tree)" d="M0 0Q13 19 24 32Q17 32 12 30Q19 53 33 64Q23 65 17 62Q26 87 43 96Q33 97 23 95Q32 118 51 129Q33 132 0 132Q-33 132-51 129Q-32 118-23 95Q-33 97-43 96Q-26 87-17 62Q-23 65-33 64Q-19 53-12 30Q-17 32-24 32Q-13 19 0 0Z" />
             <path fill="var(--tree-light)" d="M0 0Q-13 19-24 32Q-17 32-12 30Q-19 53-33 64Q-23 65-17 62Q-26 87-43 96Q-33 97-23 95Q-32 118-51 129Q-33 132 0 132Z" />
+            {winter && (
+              <path
+                d="M0 0Q13 19 24 32L13 30Q6 39-6 31L-24 32Z M-16 41Q0 50 16 41L27 58 15 54Q3 62-4 56L-27 58Z M-22 75Q-11 81 1 74Q11 80 22 75L34 91Q17 85 4 92Q-7 86-16 90L-35 90Z"
+                fill="var(--snow)"
+                opacity=".95"
+              />
+            )}
           </g>
           <g id="cloud">
             <path fill="var(--cloud)" d="M0 83Q0 69 20 64Q25 33 59 35Q77 -3 117 0Q161 1 171 38Q201 26 222 54Q258 57 258 82Q258 102 228 102H23Q1 102 0 83Z" />
@@ -162,7 +196,7 @@ export default function Scenery({ theme = 'dusk', progressPct = 0 }) {
               <use href="#cloud" transform="translate(2650 122) scale(.76)" />
             </g>
           </g>
-          {!night && (
+          {!night && !winter && (
             <g stroke="var(--peak-dark)" opacity=".8" strokeWidth="4" strokeLinecap="round" fill="none">
               <path transform="translate(30 101)" d="M1325 506q13-4 21 8q4-10 16-11M1258 470q16-2 21 9q5-13 18-14M1335 449q9 0 14 7q4-10 13-11" />
             </g>
@@ -202,32 +236,35 @@ export default function Scenery({ theme = 'dusk', progressPct = 0 }) {
           <use href="#fir" transform="translate(2497 944) scale(0.78)" />
           <use href="#fir" transform="translate(3030 885) scale(1.16)" />
 
-          {/* Flowering Grove Trees */}
-          <g>
-            {ridgeTrees.map(([x, y, s], i) => (
-              <g key={x} transform={`translate(${x} ${y}) scale(${s})`}>
-                <ellipse rx="48" ry="6" fill="#423356" opacity=".14" />
-                <path d="M-5 0 -3-85 -18-108 0-94 24-127 5-89 5 0Z" fill="#583548" />
-                <path fill="#d886a7" d="M-11-39C-43-30-87-65-58-97Q-64-125-36-133Q-15-184 26-148Q50-148 53-118Q93-87 60-55Q46-31 15-39Z" />
-                <path fill="#f5b5ca" d="M-5-47C-42-35-83-72-58-97Q-64-125-36-133Q-15-184 26-148Q50-148 53-118Q78-100 66-78Q50-67 40-82Q23-55 11-68Z" />
-                <path fill="#ffdee0" d="M-58-97Q-64-125-36-133Q-15-184 26-148Q49-147 51-124Q39-129 36-115Q19-119 14-108Q-18-123-27-97Q-43-105-58-87Z" />
-                <path d="M1-33 0-70M0-49 -21-71M0-42 32-78M-11-60 -13-86" stroke="#674047" fill="none" strokeWidth="4" strokeLinecap="round" />
-                {enumerate(14).map(n => (
-                  <circle key={n} fill={n % 4 === 0 ? '#d886a7' : '#ffdee0'} cx={95 * random(n + 46 * i) - 48} cy={68 * random(n + 42 + 23 * i) - 130} r={random(n + 18) * 4 + 1.5} opacity=".76" />
-                ))}
-              </g>
-            ))}
-          </g>
+          {!winter && (
+            <g>
+              {ridgeTrees.map(([x, y, s], i) => {
+                const [dark, mid, light] = resolvedSeason === 'autumn' && i % 2 ? ['#c37731', '#f29d3e', '#ffca57'] : groveColors;
+                return (
+                  <g key={x} transform={`translate(${x} ${y}) scale(${s})`}>
+                    <ellipse rx="48" ry="6" fill="#423356" opacity=".14" />
+                    <path d="M-5 0 -3-85 -18-108 0-94 24-127 5-89 5 0Z" fill="#583548" />
+                    <path fill={dark} d="M-11-39C-43-30-87-65-58-97Q-64-125-36-133Q-15-184 26-148Q50-148 53-118Q93-87 60-55Q46-31 15-39Z" />
+                    <path fill={mid} d="M-5-47C-42-35-83-72-58-97Q-64-125-36-133Q-15-184 26-148Q50-148 53-118Q78-100 66-78Q50-67 40-82Q23-55 11-68Z" />
+                    <path fill={light} d="M-58-97Q-64-125-36-133Q-15-184 26-148Q49-147 51-124Q39-129 36-115Q19-119 14-108Q-18-123-27-97Q-43-105-58-87Z" />
+                    <path d="M1-33 0-70M0-49 -21-71M0-42 32-78M-11-60 -13-86" stroke="#674047" fill="none" strokeWidth="4" strokeLinecap="round" />
+                  </g>
+                );
+              })}
+            </g>
+          )}
 
           {/* Foreground Ground & Path */}
           <path fill="url(#ground)" d="M0 1122C695 1122 1018 1077 1650 1102 S2197 1049 3024 1059V1300H0Z" />
           <path fill="var(--path)" d="M1659 1155Q1788 1111 1979 1112T2443 1081Q2265 1140 1659 1155Z" />
 
-          {/* Grass & Flowers */}
-          <g>{grassCoords.map(([x, y, s], i) => <use key={i} href="#grass" transform={`translate(${x} ${y}) scale(${s})`} />)}</g>
-          <g>{flowerCoords.map(([x, y, s], i) => <use key={i} href="#flower" transform={`translate(${x} ${y}) scale(${s})`} />)}</g>
+          {!winter && (
+            <>
+              <g>{grassCoords.map(([x, y, s], i) => <use key={i} href="#grass" transform={`translate(${x} ${y}) scale(${s})`} />)}</g>
+              <g>{flowerCoords.map(([x, y, s], i) => <use key={i} href="#flower" transform={`translate(${x} ${y}) scale(${s})`} />)}</g>
+            </>
+          )}
 
-          {/* Foreground Pines */}
           <use href="#fir" transform="translate(188 898) scale(2.53)" />
           <use href="#fir" transform="translate(65 986) scale(1.79)" />
           <use href="#fir" transform="translate(2627 1020) scale(1.8)" />
@@ -248,10 +285,21 @@ export default function Scenery({ theme = 'dusk', progressPct = 0 }) {
           <rect x="2198" y="928" width="29" height="10" rx="1" fill="#d9cce5" />
           <path fill="#51263e" d="M2015 1021 2077 940H2215L2259 1018H2136L2122 1026 2079 964 2031 1026Z" />
           <path fill="#3c1a30" d="M2015 1021 2077 947 2136 1018 2122 1026 2079 964 2031 1026Z" />
+          {winter && (
+            <path fill="#f4effe" d="M2019 1022Q2012 1021 2015 1015L2073 940H2215L2222 954C2202 961 2191 943 2169 955C2141 970 2142 935 2114 956L2088 959 2077 947Z" />
+          )}
           <g className="smoke">
             <circle cx="2227" cy="885" r="15" fill="url(#smoke)" />
             <circle cx="2242" cy="846" r="21" fill="url(#smoke)" opacity=".5" />
           </g>
+
+          {/* Winter Snow Drifts */}
+          {winter && (
+            <g fill="#fbfbff">
+              <path opacity=".85" d="M750 1152 Q1002 1075 1229 1136 Q1004 1097 750 1152M1920 1156Q2196 1106 2468 1117Q2228 1117 1920 1156" />
+              <ellipse cx="2153" cy="1091" rx="86" ry="7" opacity=".62" />
+            </g>
+          )}
         </g>
 
         {/* Tent */}
@@ -277,26 +325,59 @@ export default function Scenery({ theme = 'dusk', progressPct = 0 }) {
           </g>
         ))}
 
-        {/* Hiker & Speech Bubble */}
+        {/* Detailed Hiker with Hat, Backpack, Walking Stick & Speech Bubble */}
         <g transform={`translate(${hiker.x} ${hiker.y})`}>
-          <circle cx="0" cy="-24" r="10" fill="#32391e" />
-          <rect x="-9" y="-12" width="18" height="22" rx="6" fill="var(--shirt)" />
-          <line x1="-4" y1="10" x2="-8" y2="24" stroke="#32391e" strokeWidth="4.5" strokeLinecap="round" />
-          <line x1="4" y1="10" x2="8" y2="24" stroke="#32391e" strokeWidth="4.5" strokeLinecap="round" />
-          <g transform="translate(0 -58)">
-            <rect x="-40" y="-20" width="80" height="34" rx="17" fill="rgba(255,255,255,0.92)" />
-            <text x="0" y="4" textAnchor="middle" fontFamily="sans-serif" fontSize="20" fontWeight="700" fill="#32391e">{pctLabel}</text>
+          <ellipse cx="0" cy="4" rx="22" ry="6" fill="rgba(40,30,50,0.22)" />
+          {/* Walking stick */}
+          <line x1="16" y1="-22" x2="22" y2="5" stroke="#5b3b2e" strokeWidth="3.5" strokeLinecap="round" />
+          {/* Backpack */}
+          <rect x="-20" y="-44" width="16" height="26" rx="5" fill={outfit.pack} />
+          {/* Legs */}
+          <line x1="-6" y1="-16" x2="-9" y2="3" stroke={outfit.pants} strokeWidth="7" strokeLinecap="round" />
+          <line x1="6" y1="-16" x2="10" y2="3" stroke={outfit.pants} strokeWidth="7" strokeLinecap="round" />
+          {/* Jacket */}
+          <rect x="-13" y="-46" width="26" height="32" rx="9" fill={outfit.jacket} />
+          <path d="M0 -46 H13 V-14 H0 Z" fill={outfit.shade} opacity="0.35" />
+          {/* Head & Hat */}
+          <circle cx="0" cy="-60" r="14" fill="#fbd8c5" />
+          <circle cx="-4" cy="-61" r="2" fill="#2d2438" />
+          <circle cx="5" cy="-61" r="2" fill="#2d2438" />
+          <path d="M-15 -65 Q0 -84 15 -65 Z" fill={outfit.hat} />
+          <rect x="-16" y="-68" width="32" height="7" rx="3.5" fill={outfit.trim} />
+          <circle cx="0" cy="-78" r="5" fill={outfit.trim} />
+          {/* Speech Bubble */}
+          <g transform="translate(0 -106)">
+            <rect x="-42" y="-22" width="84" height="36" rx="18" fill="rgba(255,255,255,0.95)" />
+            <text x="0" y="3" textAnchor="middle" fontFamily="sans-serif" fontSize="21" fontWeight="700" fill="#201b2a">{pctLabel}</text>
           </g>
         </g>
 
-        {/* Drifting Petals */}
+        {/* Seasonal Weather Particles */}
         <g className="particles">
-          {enumerate(34).map(i => {
-            const x = random(i + 23) * 3024, y = 350 + random(i + 31) * 762;
+          {enumerate(winter ? 66 : fireflies ? 28 : 34).map(i => {
+            const x = random(i + 23) * 3024;
+            const y = (fireflies ? 880 : 350) + random(i + 31) * (fireflies ? 303 : 762);
             return (
               <g key={i} transform={`translate(${x} ${y}) scale(${random(236 + i) * 0.62 + 0.68})`}>
-                <g className="sway" style={{ animationDelay: `${-random(683 + i) * 31}s`, animationDuration: `${9 + random(i + 8) * 6}s` }}>
-                  <path transform={`rotate(${random(i) * 360})`} d="M-10 0Q2-10 12 0Q0 11-10 0" opacity=".88" fill={i % 2 ? '#fff2ee' : '#ffbfde'} />
+                <g
+                  className={fireflies ? 'spark' : 'sway'}
+                  style={{
+                    animationDelay: `${-random(683 + i) * 31}s`,
+                    animationDuration: `${(fireflies ? 4 : 9) + random(i + 8) * (winter ? 9 : 6)}s`,
+                  }}
+                >
+                  {fireflies ? (
+                    <circle r={night ? 5 : 3} fill="#fff29e" />
+                  ) : winter ? (
+                    <circle r={random(i + 247) * 3 + 1.6} fill="#fff" opacity=".88" />
+                  ) : (
+                    <path
+                      transform={`rotate(${random(i) * 360})`}
+                      d="M-10 0Q2-10 12 0Q0 11-10 0"
+                      opacity=".9"
+                      fill={petal ? (i % 2 ? '#fff2ee' : '#ffbfde') : i % 2 ? '#e78234' : '#ffd579'}
+                    />
+                  )}
                 </g>
               </g>
             );

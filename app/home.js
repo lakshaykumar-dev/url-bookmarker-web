@@ -152,6 +152,7 @@ export default function Home({ data, update, top, track, forget, toast, openAdd,
           </div>
         </div>
       </div>
+      <div className="scenic-spacer" aria-hidden="true" />
       <div className="home-main">
 
         {/* Quick Add & Quick Checklist Row */}

@@ -88,6 +88,42 @@ input::placeholder { color: var(--muted); opacity: 1; }
   --field-a: #94aa6c; --field-b: #84985d; --field-c: #7c8e52;
   --path: #b2bb77; --marker: #ae3151; --shirt: #b86a78; --field-ink: #657746;
 }
+.scenery-layer[data-season='winter'] {
+  --sky-a: #c58cb6; --sky-b: #d498b3; --sky-c: #e9b3b0;
+  --glow: #ffe6be; --sun: #ffdd8e;
+  --ridge-light: #b5a1cd; --ridge-dark: #927db5;
+  --peak-deep: #645180; --peak-dark: #79618e; --peak-light: #c2adc8; --peak-mid: #a78eb4;
+  --hill-light: #a5acc2; --hill-dark: #8b8eaa; --veil: #dfdcea;
+  --snow: #faf7ff; --snow-side: #d6d0eb;
+  --tree: #28334a; --tree-light: #42516a;
+  --far-ground: #d3d9e0; --far-end: #b4c2d9;
+  --field-a: #b3c5d8; --field-b: #a6b8ce; --field-c: #97a9c7;
+  --path: #c7d4e2; --marker: #be3b71; --shirt: #99587b; --field-ink: #4b617c;
+}
+.scenery-layer[data-season='summer'] {
+  --sky-a: #7dbfc6; --sky-b: #a6d7cf; --sky-c: #ffe0b2;
+  --glow: #fff4bd; --sun: #ffde71;
+  --ridge-light: #97b5c1; --ridge-dark: #6f95aa;
+  --peak-deep: #386677; --peak-dark: #507d89; --peak-light: #a5c2bc; --peak-mid: #7faab0;
+  --hill-light: #9aaa70; --hill-dark: #5e855d; --veil: #e2e4af;
+  --snow: #f5faf8; --snow-side: #c9e2e8;
+  --tree: #133d34; --tree-light: #285e4a;
+  --far-ground: #a6c279; --far-end: #8ab875;
+  --field-a: #79a96b; --field-b: #679b63; --field-c: #56855c;
+  --path: #96b56d; --marker: #db662d; --shirt: #e58a3c; --field-ink: #426a42;
+}
+.scenery-layer[data-season='autumn'] {
+  --sky-a: #d78b85; --sky-b: #e99c82; --sky-c: #f7c892;
+  --glow: #ffe8ae; --sun: #ffdb88;
+  --ridge-light: #c195a2; --ridge-dark: #a5687a;
+  --peak-deep: #754361; --peak-dark: #88516a; --peak-light: #d0947c; --peak-mid: #b87470;
+  --hill-light: #bf914f; --hill-dark: #986942; --veil: #f1c089;
+  --snow: #fff1dd; --snow-side: #e4bcaf;
+  --tree: #473422; --tree-light: #705131;
+  --far-ground: #d3a75d; --far-end: #c99a52;
+  --field-a: #ca9348; --field-b: #bb854d; --field-c: #a77a48;
+  --path: #e0b465; --marker: #a23827; --shirt: #c86036; --field-ink: #865836;
+}
 .scenery-layer[data-period='dawn'] {
   --sky-top: color-mix(in srgb, var(--sky-a) 42%, #ffecda);
   --sky-bottom: color-mix(in srgb, var(--sky-b) 52%, #ffefdd);
@@ -235,6 +271,18 @@ body[data-theme="night"] .theme-btn.active { background: rgba(255, 255, 255, 0.2
 .side-sub { margin-top: 5px; font-size: 11px; font-weight: 600; letter-spacing: .12em; color: var(--muted); }
 .side-folders { flex: 1; min-height: 0; overflow-y: auto; }
 .side-label { margin: 14px 10px 6px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.season-box {
+  margin-top: 10px; padding: 10px; border-radius: 14px;
+  background: var(--glass-input-bg); border: 1px solid var(--glass-border);
+  display: grid; gap: 7px;
+}
+.season-head { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.season-auto { border: 1px solid var(--border-strong); border-radius: 999px; background: transparent; padding: 2px 9px; font-size: 11px; font-weight: 600; }
+.season-auto.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.season-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+.season-grid button { border: 0; border-radius: 8px; background: transparent; padding: 5px 4px; font-size: 11.5px; font-weight: 500; color: var(--muted); }
+.season-grid button:hover { background: var(--accent-soft); color: var(--text); }
+.season-grid button.active { background: var(--accent); color: #fff; font-weight: 600; }
 .side-footer { display: flex; align-items: center; gap: 8px; padding: 10px 10px 2px; font-size: 12px; color: var(--muted); }
 
 .nav-item {
@@ -389,7 +437,8 @@ main { min-width: 0; padding: 4px 4px 56px; }
 @keyframes dialog-in { from { opacity: 0; transform: translate(-50%, -47%) scale(.97); } }
 
 /* ---------- Home ---------- */
-.home { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 268px; grid-template-areas: "hello hello" "main side"; gap: 18px 20px; align-items: start; }
+.home { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 268px; grid-template-areas: "hello hello" "spacer spacer" "main side"; gap: 18px 20px; align-items: start; }
+.scenic-spacer { grid-area: spacer; height: clamp(190px, 24vh, 260px); }
 .home-main { grid-area: main; display: grid; gap: 18px; min-width: 0; }
 .home-side { grid-area: side; position: sticky; top: 16px; display: grid; gap: 12px; justify-items: stretch; }
 .home-side .section {
@@ -677,7 +726,7 @@ body[data-theme="night"] .radix-select-item[data-state="checked"] { color: #b8e0
 }
 
 @media (max-width: 1100px) {
-  .home { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hello" "side" "main"; gap: 18px; }
+  .home { grid-template-columns: minmax(0, 1fr); grid-template-areas: "hello" "spacer" "side" "main"; gap: 18px; }
   .home-side { position: static; gap: 8px; }
   .home-side .section { padding: 12px 14px; }
   .zones { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
