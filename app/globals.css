@@ -465,7 +465,7 @@ main { min-width: 0; padding: 4px 4px 56px; }
 
 /* ---------- Home ---------- */
 .home { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 268px; grid-template-areas: "hello hello" "spacer spacer" "main side"; gap: 18px 20px; align-items: start; }
-.scenic-spacer { grid-area: spacer; height: clamp(300px, 42vh, 390px); }
+.scenic-spacer { grid-area: spacer; height: clamp(16px, 3vh, 36px); }
 .home-main { grid-area: main; display: grid; gap: 18px; min-width: 0; }
 .home-side { grid-area: side; position: sticky; top: 16px; display: grid; gap: 12px; justify-items: stretch; }
 .home-side .section {
