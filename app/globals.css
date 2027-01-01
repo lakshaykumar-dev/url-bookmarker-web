@@ -153,15 +153,27 @@ input::placeholder { color: var(--muted); opacity: 1; }
   --sun: #fff7d7; --glow: #e6d5fd;
 }
 .scenery-layer svg { width: 100%; height: 100%; display: block; }
-.drift { animation: drift 34s ease-in-out infinite alternate; }
-.drift.slow { animation-duration: 48s; animation-direction: alternate-reverse; }
-.twinkle { animation: twinkle 3.6s ease-in-out infinite; }
-.smoke { animation: smoke 6s ease-in-out infinite; }
-.sway { animation: sway 12s linear infinite; }
-@keyframes drift { from { transform: translateX(-28px); } to { transform: translateX(34px); } }
-@keyframes twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
-@keyframes smoke { 0% { transform: translateY(0) scale(0.92); opacity: 0.55; } 100% { transform: translateY(-22px) scale(1.22); opacity: 0; } }
-@keyframes sway { 0% { transform: translate(0, 0) rotate(0deg); opacity: 0; } 15% { opacity: 0.9; } 85% { opacity: 0.9; } 100% { transform: translate(90px, 140px) rotate(120deg); opacity: 0; } }
+.trail { filter: drop-shadow(0 1px 2px #48305226); }
+.flag-fabric { transform-origin: 0; animation: flag 3s ease-in-out alternate infinite; }
+.twinkle, .spark { animation: twinkle 4s ease-in-out alternate infinite; }
+.drift { animation: breeze 14s ease-in-out alternate infinite; }
+.drift.slow { animation-duration: 21s; animation-direction: alternate-reverse; }
+.smoke { animation: smoke 5s ease-out infinite; }
+.sway { animation: sway 12s ease-in-out infinite both; }
+@keyframes breeze { to { transform: translateX(28px); } }
+@keyframes flag { to { transform: scale(0.89, 0.98) rotate(2deg); } }
+@keyframes twinkle { to { opacity: 0.28; } }
+@keyframes smoke {
+  from { opacity: 0; transform: translate(0, 32px); }
+  50% { opacity: 1; }
+  to { opacity: 0; transform: translate(40px, -52px); }
+}
+@keyframes sway {
+  0% { opacity: 0; transform: translate(29px, -80px); }
+  25%, 70% { opacity: 0.9; }
+  55% { transform: translate(-35px, 20px); }
+  100% { opacity: 0; transform: translate(8px, 130px); }
+}
 
 /* ---------- Buttons ---------- */
 .btn {

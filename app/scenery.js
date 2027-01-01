@@ -165,6 +165,14 @@ export default function Scenery({ theme = 'auto', season = 'auto', avatar = 'mal
             <stop offset=".53" stopColor="var(--field-b)" />
             <stop offset="1" stopColor="var(--field-c)" />
           </linearGradient>
+          <linearGradient id="mist" x2="0" y2="1">
+            <stop stopColor="white" />
+            <stop offset=".93" stopColor="white" />
+            <stop offset="1" stopColor="black" />
+          </linearGradient>
+          <mask id="fade">
+            <rect width="3024" height="1280" fill="url(#mist)" />
+          </mask>
           <radialGradient id="lamp">
             <stop stopColor="#ffe897" stopOpacity=".65" />
             <stop offset="1" stopColor="#ffdc65" stopOpacity="0" />
@@ -197,6 +205,7 @@ export default function Scenery({ theme = 'auto', season = 'auto', avatar = 'mal
         </defs>
 
         {/* Sky */}
+        <g mask="url(#fade)">
         <g>
           <path d="M0 0H3024V1077H0Z" fill="url(#dawn)" />
           <ellipse cx="1167" cy={clear ? 570 : 712} rx="649" ry="457" fill="url(#halo)" opacity={night ? 0.35 : 1} />
@@ -342,20 +351,22 @@ export default function Scenery({ theme = 'auto', season = 'auto', avatar = 'mal
         <circle cx="1309" cy="1126" r="63" fill="url(#lamp)" opacity=".43" />
 
         {/* 93-Stone Trail & 4 Milestone Flags */}
-        {stones.map(({ x, y }, i) => (
-          <circle key={i} cx={x} cy={y} r={5.9 - i * 0.027} fill={(i + 1) / 93 <= value ? 'var(--marker)' : '#fff'} opacity=".95" />
-        ))}
-        {[
-          [1737, 971, 0.82, 1.05, 0.23],
-          [1409, 818, 0.79, 1.09, 0.5],
-          [1593, 657, 0.72, 1.05, 0.75],
-          [1542, 365, 1.31, 1.37, 1],
-        ].map(([x, y, sx, sy, threshold]) => (
-          <g transform={`translate(${x} ${y}) scale(${sx} ${sy})`} key={x}>
-            <path fill={value >= threshold ? 'var(--marker)' : '#fff9ff'} d="M0 1C15-5 28 9 44 12C27 17 12 29 0 25Z" />
-            <path d="M0 1V50" fill="none" stroke="#42273b" strokeWidth="4" strokeLinecap="round" />
-          </g>
-        ))}
+        <g className="trail">
+          {stones.map(({ x, y }, i) => (
+            <circle key={i} cx={x} cy={y} r={5.9 - i * 0.027} fill={(i + 1) / 93 <= value ? 'var(--marker)' : '#fff'} opacity=".95" />
+          ))}
+          {[
+            [1737, 971, 0.82, 1.05, 0.23],
+            [1409, 818, 0.79, 1.09, 0.5],
+            [1593, 657, 0.72, 1.05, 0.75],
+            [1542, 365, 1.31, 1.37, 1],
+          ].map(([x, y, sx, sy, threshold]) => (
+            <g transform={`translate(${x} ${y}) scale(${sx} ${sy})`} key={x}>
+              <path className="flag-fabric" fill={value >= threshold ? 'var(--marker)' : '#fff9ff'} d="M0 1C15-5 28 9 44 12C27 17 12 29 0 25Z" />
+              <path d="M0 1V50" fill="none" stroke="#42273b" strokeWidth="4" strokeLinecap="round" />
+            </g>
+          ))}
+        </g>
 
         {/* Detailed Hiker with Hat, Backpack, Walking Stick & Speech Bubble */}
         <g transform={`translate(${hiker.x} ${hiker.y})`}>
@@ -397,6 +408,7 @@ export default function Scenery({ theme = 'auto', season = 'auto', avatar = 'mal
               </g>
             );
           })}
+        </g>
         </g>
       </svg>
     </div>
