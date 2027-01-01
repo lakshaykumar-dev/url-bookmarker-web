@@ -1,46 +1,9 @@
 'use client';
 
-const PALETTES = {
-  dawn: {
-    skyA: '#c58cb6', skyB: '#d498b3', skyC: '#e9b3b0',
-    glow: '#ffe6be', sun: '#ffdd8e', isNight: false,
-    ridgeLight: '#b5a1cd', ridgeDark: '#927db5',
-    peakDeep: '#645180', peakDark: '#79618e', peakMid: '#a78eb4', peakLight: '#c2adc8',
-    snow: '#faf7ff', snowSide: '#d6d0eb',
-    hillLight: '#94aa6c', hillDark: '#7c8e52',
-    treeDark: '#28334a', treeLight: '#42516a',
-    starsOpacity: 0, cloudOpacity: 0.78,
-  },
-  day: {
-    skyA: '#7dbfc6', skyB: '#a6d7cf', skyC: '#ffe0b2',
-    glow: '#fff4bd', sun: '#ffde71', isNight: false,
-    ridgeLight: '#97b5c1', ridgeDark: '#6f95aa',
-    peakDeep: '#386677', peakDark: '#507d89', peakMid: '#7faab0', peakLight: '#a5c2bc',
-    snow: '#f5faf8', snowSide: '#c9e2e8',
-    hillLight: '#79a96b', hillDark: '#56855c',
-    treeDark: '#133d34', treeLight: '#285e4a',
-    starsOpacity: 0, cloudOpacity: 0.88,
-  },
-  dusk: {
-    skyA: '#dda4bb', skyB: '#eab6c2', skyC: '#ffd4be',
-    glow: '#fff1c5', sun: '#ffde8c', isNight: false,
-    ridgeLight: '#c7abc4', ridgeDark: '#af89ab',
-    peakDeep: '#755478', peakDark: '#91658a', peakMid: '#be8ea7', peakLight: '#d0a6b3',
-    snow: '#fff4f1', snowSide: '#e3cbd6',
-    hillLight: '#94aa6c', hillDark: '#7c8e52',
-    treeDark: '#344126', treeLight: '#546332',
-    starsOpacity: 0.14, cloudOpacity: 0.76,
-  },
-  night: {
-    skyA: '#131629', skyB: '#1d223c', skyC: '#2d3354',
-    glow: '#9db4e8', sun: '#fff6d4', isNight: true,
-    ridgeLight: '#42496b', ridgeDark: '#323857',
-    peakDeep: '#1f233b', peakDark: '#282d48', peakMid: '#373e61', peakLight: '#4a527a',
-    snow: '#d7dff2', snowSide: '#a5b0cf',
-    hillLight: '#334634', hillDark: '#263728',
-    treeDark: '#17241a', treeLight: '#223526',
-    starsOpacity: 0.92, cloudOpacity: 0.25,
-  },
+const enumerate = (n, start = 0) => Array.from({ length: n }, (_, i) => i + start);
+const random = n => {
+  const v = Math.sin(7143 * n + 104.8) * 7263.164;
+  return v - Math.floor(v);
 };
 
 export function resolveTheme(choice) {
@@ -52,177 +15,292 @@ export function resolveTheme(choice) {
   return 'night';
 }
 
-const TRAIL = [
-  [910, 625], [955, 600], [915, 565], [965, 530],
-  [918, 495], [960, 455], [926, 415], [948, 375], [942, 340],
+const trailCurves = [
+  [1387, 1138, 1576, 1153, 1752, 1117, 1745, 1041],
+  [1745, 1041, 1741, 986, 1390, 988, 1397, 903],
+  [1397, 903, 1402, 809, 1680, 842, 1676, 756],
+  [1676, 756, 1673, 702, 1481, 719, 1485, 659],
+  [1485, 659, 1488, 605, 1594, 593, 1578, 551],
+  [1578, 551, 1558, 512, 1540, 489, 1542, 433],
 ];
 
-function hikerCoords(pct) {
-  const t = Math.max(0, Math.min(100, pct)) / 100;
-  const idxF = t * (TRAIL.length - 1);
-  const idx = Math.min(TRAIL.length - 2, Math.floor(idxF));
-  const f = idxF - idx;
-  const [x1, y1] = TRAIL[idx], [x2, y2] = TRAIL[idx + 1];
-  return { x: x1 + (x2 - x1) * f, y: y1 + (y2 - y1) * f };
+function pathPoints() {
+  let length = 0;
+  const points = [];
+  for (const c of trailCurves) {
+    for (let i = 0; i <= 160; i++) {
+      const t = i / 160, r = 1 - t;
+      const at = k => c[k] * r ** 3 + 3 * c[k + 2] * r * r * t + 3 * c[k + 4] * r * t * t + c[k + 6] * t ** 3;
+      const x = at(0), y = at(1), p = points[points.length - 1];
+      if (p) length += Math.hypot(x - p.x, y - p.y);
+      points.push({ x, y, length });
+    }
+  }
+  return frac => points.find(p => p.length >= Math.max(0, frac) * length) || points[points.length - 1];
 }
 
+const point = pathPoints();
+const stones = enumerate(93, 1).map(i => point(i / 93));
+
+const ridgeTrees = [
+  [932, 1018, 1.1],
+  [1036, 1056, 0.7],
+  [1867, 1028, 0.75],
+  [2389, 1021, 0.94],
+  [2547, 1016, 0.81],
+  [157, 1047, 1.42],
+  [2915, 1062, 1.57],
+];
+
+const grassCoords = [
+  [24, 1166, 0.7], [266, 1175, 0.76], [299, 1206, 0.7], [756, 1210, 0.9],
+  [771, 1196, 0.85], [762, 1185, 1], [770, 1171, 0.7], [824, 1205, 0.95],
+  [842, 1188, 0.8], [955, 1183, 0.9], [1068, 1189, 0.59], [1251, 1216, 0.87],
+  [1518, 1198, 0.84], [1531, 1197, 0.92], [1616, 1195, 0.9], [1642, 1199, 0.86],
+  [1806, 1208, 0.94], [1969, 1171, 1.1], [2101, 1208, 0.7], [2151, 1210, 0.67],
+  [2498, 1208, 0.61], [2956, 1170, 0.73], [3000, 1178, 0.8],
+];
+
+const flowerCoords = [
+  [1074, 1168, 0.8], [1144, 1158, 0.68], [1213, 1172, 1], [1186, 1197, 1],
+  [1296, 1163, 0.93], [1492, 1153, 1], [1582, 1180, 0.62], [1611, 1163, 0.76],
+  [1739, 1197, 0.87], [1842, 1197, 0.68], [1898, 1212, 1], [2007, 1200, 1],
+  [2151, 1162, 0.8], [2217, 1189, 0.83], [2388, 1183, 1], [2527, 1185, 0.52],
+  [2556, 1180, 0.67], [2927, 1195, 0.87],
+];
+
 export default function Scenery({ theme = 'dusk', progressPct = 0 }) {
-  const resolved = resolveTheme(theme);
-  const p = PALETTES[resolved] || PALETTES.dusk;
-  const hiker = hikerCoords(progressPct);
-  const pctLabel = `${Math.round(progressPct)}%`;
+  const period = resolveTheme(theme); // 'dawn' | 'day' | 'dusk' | 'night'
+  const night = period === 'night';
+  const clear = period === 'day';
+  const value = Math.max(0, Math.min(1, progressPct / 100));
+  const hiker = point(value);
+  const pctLabel = value === 1 ? 'Summit!' : `${Math.round(value * 100)}%`;
 
   return (
-    <div className="scenery-layer" aria-hidden="true">
-      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+    <div className="scenery-layer" data-period={period} aria-hidden="true">
+      <svg className="mountains" viewBox="0 0 3024 1280" preserveAspectRatio="xMidYMid slice">
         <defs>
-          <linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={p.skyA} />
-            <stop offset="52%" stopColor={p.skyB} />
-            <stop offset="100%" stopColor={p.skyC} />
+          <linearGradient id="dawn" x2="0" y2="1">
+            <stop stopColor="var(--sky-top)" />
+            <stop offset=".4" stopColor="var(--sky-bottom)" />
+            <stop offset=".73" stopColor="var(--sky-c)" />
+            <stop offset="1" stopColor="var(--sky-c)" />
           </linearGradient>
-          <radialGradient id="celestialGlow" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={p.glow} stopOpacity={p.isNight ? 0.32 : 0.85} />
-            <stop offset="100%" stopColor={p.glow} stopOpacity="0" />
+          <radialGradient id="halo">
+            <stop stopColor="var(--glow)" />
+            <stop offset=".54" stopColor="var(--glow)" stopOpacity=".48" />
+            <stop offset="1" stopColor="var(--glow)" stopOpacity="0" />
           </radialGradient>
-          <radialGradient id="campLamp">
-            <stop stopColor="#ffe897" stopOpacity=".68" />
+          <linearGradient id="veil" x2="0" y2="1">
+            <stop stopColor="var(--veil)" stopOpacity="0" />
+            <stop offset=".19" stopColor="var(--veil)" stopOpacity=".027" />
+            <stop offset="1" stopColor="var(--veil)" stopOpacity=".71" />
+          </linearGradient>
+          <linearGradient id="field" x2="0" y2="1">
+            <stop stopColor="var(--far-ground)" />
+            <stop offset="1" stopColor="var(--far-end)" />
+          </linearGradient>
+          <linearGradient id="ground" x2="0" y2="1">
+            <stop stopColor="var(--field-a)" />
+            <stop offset=".53" stopColor="var(--field-b)" />
+            <stop offset="1" stopColor="var(--field-c)" />
+          </linearGradient>
+          <radialGradient id="lamp">
+            <stop stopColor="#ffe897" stopOpacity=".65" />
             <stop offset="1" stopColor="#ffdc65" stopOpacity="0" />
           </radialGradient>
-          <radialGradient id="chimneySmoke">
-            <stop stopColor="#fff5e8" stopOpacity=".46" />
+          <radialGradient id="smoke">
+            <stop stopColor="#fff5e8" stopOpacity=".42" />
             <stop offset="1" stopColor="#f8e7ca" stopOpacity="0" />
           </radialGradient>
+          <g id="fir">
+            <path fill="#292a18" d="M-5.25 116H5.25V150H-5.25Z" />
+            <path fill="var(--tree)" d="M0 0Q13 19 24 32Q17 32 12 30Q19 53 33 64Q23 65 17 62Q26 87 43 96Q33 97 23 95Q32 118 51 129Q33 132 0 132Q-33 132-51 129Q-32 118-23 95Q-33 97-43 96Q-26 87-17 62Q-23 65-33 64Q-19 53-12 30Q-17 32-24 32Q-13 19 0 0Z" />
+            <path fill="var(--tree-light)" d="M0 0Q-13 19-24 32Q-17 32-12 30Q-19 53-33 64Q-23 65-17 62Q-26 87-43 96Q-33 97-23 95Q-32 118-51 129Q-33 132 0 132Z" />
+          </g>
+          <g id="cloud">
+            <path fill="var(--cloud)" d="M0 83Q0 69 20 64Q25 33 59 35Q77 -3 117 0Q161 1 171 38Q201 26 222 54Q258 57 258 82Q258 102 228 102H23Q1 102 0 83Z" />
+            <path fill="var(--snow-side)" d="M5 79Q63 95 145 85Q203 79 257 86Q253 102 226 102H23Q-2 102 5 79Z" />
+          </g>
+          <g id="flower">
+            <circle r="6" fill="#f3d6e7" />
+            <circle r="3.3" fill="#f7d36e" />
+          </g>
+          <path id="grass" d="M-9-20Q-4-13 0 1Q2-15 7-25" fill="none" stroke="var(--field-ink)" strokeWidth="2.6" strokeLinecap="round" />
         </defs>
 
-        <rect width="1440" height="900" fill="url(#skyGrad)" />
-
-        {/* Sun / Moon Halo */}
-        <ellipse cx="1140" cy="220" rx="280" ry="200" fill="url(#celestialGlow)" />
-        {p.isNight ? (
-          <path d="M1152,168 A26,26 0 1,0 1180,204 A20,20 0 1,1 1152,168 Z" fill={p.sun} opacity="0.92" />
-        ) : (
-          <circle cx="1140" cy="220" r="28" fill={p.sun} opacity="0.88" />
-        )}
-
-        {/* Twinkling Stars */}
-        <g fill="#ffffff" opacity={p.starsOpacity}>
-          <circle className="twinkle" cx="240" cy="90" r="1.5" />
-          <circle className="twinkle" style={{ animationDelay: '-1.2s' }} cx="420" cy="130" r="1.2" />
-          <circle className="twinkle" style={{ animationDelay: '-2.5s' }} cx="590" cy="70" r="1.8" />
-          <circle className="twinkle" style={{ animationDelay: '-0.7s' }} cx="780" cy="115" r="1.3" />
-          <circle className="twinkle" style={{ animationDelay: '-3.1s' }} cx="1010" cy="85" r="1.6" />
-          <circle className="twinkle" style={{ animationDelay: '-1.9s' }} cx="1180" cy="145" r="1.4" />
-          <circle className="twinkle" style={{ animationDelay: '-0.4s' }} cx="1310" cy="95" r="1.7" />
-          <circle className="twinkle" style={{ animationDelay: '-2.1s' }} cx="340" cy="195" r="1.1" />
-          <circle className="twinkle" style={{ animationDelay: '-1.5s' }} cx="870" cy="160" r="1.2" />
-          <circle className="twinkle" style={{ animationDelay: '-2.9s' }} cx="1260" cy="210" r="1.3" />
-        </g>
-
-        {/* Drifting Clouds */}
-        <g fill="#ffffff" opacity={p.cloudOpacity}>
-          <g className="drift">
-            <ellipse cx="480" cy="255" rx="58" ry="20" />
-            <ellipse cx="515" cy="247" rx="42" ry="24" />
-            <ellipse cx="452" cy="253" rx="34" ry="17" />
-          </g>
-          <g className="drift slow">
-            <ellipse cx="1080" cy="240" rx="64" ry="22" />
-            <ellipse cx="1115" cy="231" rx="44" ry="25" />
-            <ellipse cx="1048" cy="239" rx="36" ry="18" />
-            <ellipse cx="1265" cy="310" rx="52" ry="17" />
-            <ellipse cx="1295" cy="303" rx="35" ry="20" />
-          </g>
-        </g>
-
-        {/* Distant Birds (day/dusk/dawn) */}
-        {!p.isNight && (
-          <g stroke={p.peakDark} opacity="0.55" strokeWidth="2" strokeLinecap="round" fill="none">
-            <path d="M620 215 q7-3 11 5 q3-7 10-7" />
-            <path d="M652 198 q8-2 11 6 q3-8 11-8" />
-            <path d="M678 212 q6-1 9 5 q3-6 9-6" />
-          </g>
-        )}
-
-        {/* Back Mountain Range */}
-        <polygon points="140,610 340,420 510,580 680,415 840,565 1080,395 1290,570 1440,460 1440,700 140,700" fill={p.ridgeLight} />
-        <polygon points="340,420 510,580 410,600 340,420" fill={p.ridgeDark} opacity="0.5" />
-        <polygon points="1080,395 1290,570 1160,590 1080,395" fill={p.ridgeDark} opacity="0.45" />
-
-        {/* Faceted Mid Mountain Range & Snow Caps */}
-        <polygon points="80,635 285,465 440,605 630,435 790,595 942,330 1110,575 1255,445 1440,610 1440,730 80,730" fill={p.peakMid} />
-        {/* Shadow facets */}
-        <polygon points="942,330 1110,575 942,610" fill={p.peakDark} opacity="0.65" />
-        <polygon points="630,435 790,595 630,620" fill={p.peakDark} opacity="0.55" />
-        <polygon points="285,465 440,605 285,625" fill={p.peakDark} opacity="0.5" />
-
-        {/* Snow caps with shadow side */}
-        <polygon points="942,330 905,392 928,384 945,398 965,382 982,394" fill={p.snow} />
-        <polygon points="942,330 945,398 965,382 982,394" fill={p.snowSide} />
-        <polygon points="630,435 602,482 622,475 638,487 658,476" fill={p.snow} />
-        <polygon points="630,435 638,487 658,476" fill={p.snowSide} />
-        <polygon points="1255,445 1228,488 1248,481 1264,492 1280,482" fill={p.snow} />
-        <polygon points="285,465 262,504 278,498 292,507 308,499" fill={p.snow} />
-
-        {/* Front Ridges */}
-        <polygon points="0,660 220,520 405,635 560,510 740,645 942,460 1150,640 1360,530 1440,580 1440,760 0,760" fill={p.peakDeep} opacity="0.55" />
-
-        {/* Summit Flag */}
-        <line x1="942" y1="330" x2="942" y2="298" stroke="#ffffff" strokeWidth="2.2" />
-        <polygon points="942,299 966,307 942,315" fill="#32391e" />
-
-        {/* Rolling Meadow Hills */}
-        <path d="M0,625 Q320,565 660,620 T1440,595 L1440,900 L0,900 Z" fill={p.hillLight} />
-        <path d="M0,670 Q420,610 860,655 T1440,635 L1440,900 L0,900 Z" fill={p.hillDark} />
-
-        {/* Pine Trees */}
+        {/* Sky */}
         <g>
-          <polygon points="410,615 426,568 442,615" fill={p.treeDark} />
-          <polygon points="445,622 465,558 485,622" fill={p.treeLight} />
-          <polygon points="575,625 592,572 609,625" fill={p.treeDark} />
-          <polygon points="615,630 634,565 653,630" fill={p.treeLight} />
-          <polygon points="1030,625 1048,572 1066,625" fill={p.treeDark} />
-          <polygon points="1065,632 1086,560 1107,632" fill={p.treeLight} />
-          <polygon points="1240,618 1258,566 1276,618" fill={p.treeDark} />
-          <polygon points="1275,626 1296,554 1317,626" fill={p.treeLight} />
-          <polygon points="1318,622 1334,578 1350,622" fill={p.treeDark} />
+          <path d="M0 0H3024V1077H0Z" fill="url(#dawn)" />
+          <ellipse cx="1167" cy={clear ? 570 : 712} rx="649" ry="457" fill="url(#halo)" opacity={night ? 0.35 : 1} />
+          {night ? (
+            <g>
+              {enumerate(115).map(i => (
+                <circle
+                  key={i}
+                  className="twinkle"
+                  cx={random(i) * 3024}
+                  cy={random(i + 1000) * 715}
+                  r={random(i + 484) * 2.5 + 1}
+                  fill="#fff"
+                  style={{ animationDelay: `${-(i % 17) * 0.4}s` }}
+                />
+              ))}
+              <path fill="#fff6d4" d="M1820 426a69 69 0 1 0 92 84a70 68 0 0 1-92-84Z" />
+            </g>
+          ) : (
+            <circle cx="1170" cy={clear ? 571 : period === 'dawn' ? 659 : 734} r={clear ? 62 : 70} fill="var(--sun)" />
+          )}
+          <g opacity={night ? 0.53 : 0.9}>
+            <g className="drift">
+              <use href="#cloud" transform="translate(1814 124) scale(.51)" />
+              <use href="#cloud" transform="translate(2002 287)" />
+            </g>
+            <g className="drift slow">
+              <use href="#cloud" transform="translate(1642 256) scale(.61)" />
+              <use href="#cloud" transform="translate(2650 122) scale(.76)" />
+            </g>
+          </g>
+          {!night && (
+            <g stroke="var(--peak-dark)" opacity=".8" strokeWidth="4" strokeLinecap="round" fill="none">
+              <path transform="translate(30 101)" d="M1325 506q13-4 21 8q4-10 16-11M1258 470q16-2 21 9q5-13 18-14M1335 449q9 0 14 7q4-10 13-11" />
+            </g>
+          )}
         </g>
 
-        {/* Cozy Cabin with Warm Lamp & Animated Smoke */}
-        <g transform="translate(1152, 578)">
-          <circle cx="19" cy="30" r="32" fill="url(#campLamp)" />
-          <rect x="38" y="4" width="6" height="12" fill="#51263e" />
+        {/* Terrain */}
+        <g style={{ filter: 'var(--terrain-filter)' }}>
+          <path fill="var(--ridge-light)" d="M0 726 128 869 343 574 801 929 1040 603 1336 989 1542 424 1800 843 1952 614 2092 798 2305 510 2607 899 2865 595 3024 780V1080H0Z" />
+          <path fill="var(--ridge-dark)" d="M0 726 128 869 0 915ZM343 574 801 929 427 915 389 736ZM1040 603 1264 898 1053 941 1078 832 1017 706ZM1952 614 2092 798 1982 948 1946 824 1979 733ZM2305 510 2607 899 2304 914 2343 741 2282 614ZM2865 595 3024 780V995L2901 955 2846 841 2892 714Z" />
+          <path fill="var(--snow)" d="M976 688 1040 603 1105 689 1072 673 1054 700 1021 674 1021 704 1004 671ZM1895 698 1952 614 2016 699 1999 685 1989 712 1971 685 1935 715 1920 683ZM2797 678 2865 595 2935 677 2916 665 2905 692 2883 665 2844 696 2827 664Z" />
+          <path fill="var(--snow-side)" d="M1040 603 1105 689 1072 673 1054 700 1021 674ZM1952 614 2016 699 1999 685 1989 712 1971 685ZM2865 595 2935 677 2916 665 2905 692 2883 665Z" />
+          <path fill="var(--peak-light)" d="M967 1008 1124 817 1328 1054Z" />
+          <path fill="var(--peak-mid)" d="M1124 817 1261 974 1183 1000 1146 908Z" />
+          <path fill="var(--hill-light)" d="M0 875 142 760 487 1051 785 710 1057 1029 1950 1067 2217 779 2371 923 2628 660 2944 961 3024 893V1079H0Z" />
+          <path fill="var(--hill-dark)" d="M142 760 487 1051 211 1005 165 851ZM785 710 1057 1029 796 1017 796 908 826 802ZM2217 779 2371 923 2332 1034 2216 1033 2259 871ZM2628 660 2944 961 2871 1022 2693 1025 2693 861 2650 751Z" />
+
+          {/* Main Summit */}
+          <path fill="var(--peak-deep)" d="M1520 531 1718 587 1757 564 1830 682 1898 760 2085 1014 1726 1072 1462 1056Z" />
+          <path fill="var(--peak-dark)" d="M1542 424 1599 491 1657 529 1718 587 1757 564 1776 719 1831 892 1922 1054 1448 1106 1382 778Z" />
+          <path fill="var(--peak-light)" d="M1169 1033 1204 944 1308 745 1357 699 1441 549 1486 509 1542 424 1558 581 1549 607 1637 709 1606 807 1718 927 1694 1063Z" />
+          <path fill="var(--peak-mid)" d="M1264 1021 1301 894 1378 719 1434 563 1499 602 1454 709 1369 818 1416 935 1372 1037ZM1549 607 1637 709 1606 807 1718 927 1694 1063 1599 1061 1626 948 1527 821 1564 710Z" />
+          <path fill="var(--snow)" d="M1423 583 1441 549 1486 509 1542 424 1599 491 1657 529 1676 547 1668 595 1638 560 1611 625 1588 564 1558 581 1549 607 1534 629 1507 571 1477 614 1454 564Z" />
+          <path fill="var(--snow-side)" d="M1542 424 1599 491 1657 529 1676 547 1668 595 1638 560 1611 625 1588 564 1558 581 1580 529Z" />
+          <path fill="var(--snow)" d="M1702 573 1718 587 1757 564 1780 602 1761 644 1741 602 1718 622Z" />
+          <path d="M0 638H3024V1091H0Z" fill="url(#veil)" />
+
+          {/* Foothills & Pines */}
+          <path fill="url(#field)" d="M0 1028 Q745 968 1336 1027 Q1670 1068 2103 1020 Q2577 984 3024 1012V1170H0Z" />
+          <use href="#fir" transform="translate(932 909) scale(1)" />
+          <use href="#fir" transform="translate(993 963) scale(0.74)" />
+          <use href="#fir" transform="translate(1089 951) scale(0.67)" />
+          <use href="#fir" transform="translate(1864 944) scale(0.74)" />
+          <use href="#fir" transform="translate(1921 917) scale(1)" />
+          <use href="#fir" transform="translate(2324 921) scale(0.89)" />
+          <use href="#fir" transform="translate(2386 906) scale(1.09)" />
+          <use href="#fir" transform="translate(2497 944) scale(0.78)" />
+          <use href="#fir" transform="translate(3030 885) scale(1.16)" />
+
+          {/* Flowering Grove Trees */}
+          <g>
+            {ridgeTrees.map(([x, y, s], i) => (
+              <g key={x} transform={`translate(${x} ${y}) scale(${s})`}>
+                <ellipse rx="48" ry="6" fill="#423356" opacity=".14" />
+                <path d="M-5 0 -3-85 -18-108 0-94 24-127 5-89 5 0Z" fill="#583548" />
+                <path fill="#d886a7" d="M-11-39C-43-30-87-65-58-97Q-64-125-36-133Q-15-184 26-148Q50-148 53-118Q93-87 60-55Q46-31 15-39Z" />
+                <path fill="#f5b5ca" d="M-5-47C-42-35-83-72-58-97Q-64-125-36-133Q-15-184 26-148Q50-148 53-118Q78-100 66-78Q50-67 40-82Q23-55 11-68Z" />
+                <path fill="#ffdee0" d="M-58-97Q-64-125-36-133Q-15-184 26-148Q49-147 51-124Q39-129 36-115Q19-119 14-108Q-18-123-27-97Q-43-105-58-87Z" />
+                <path d="M1-33 0-70M0-49 -21-71M0-42 32-78M-11-60 -13-86" stroke="#674047" fill="none" strokeWidth="4" strokeLinecap="round" />
+                {enumerate(14).map(n => (
+                  <circle key={n} fill={n % 4 === 0 ? '#d886a7' : '#ffdee0'} cx={95 * random(n + 46 * i) - 48} cy={68 * random(n + 42 + 23 * i) - 130} r={random(n + 18) * 4 + 1.5} opacity=".76" />
+                ))}
+              </g>
+            ))}
+          </g>
+
+          {/* Foreground Ground & Path */}
+          <path fill="url(#ground)" d="M0 1122C695 1122 1018 1077 1650 1102 S2197 1049 3024 1059V1300H0Z" />
+          <path fill="var(--path)" d="M1659 1155Q1788 1111 1979 1112T2443 1081Q2265 1140 1659 1155Z" />
+
+          {/* Grass & Flowers */}
+          <g>{grassCoords.map(([x, y, s], i) => <use key={i} href="#grass" transform={`translate(${x} ${y}) scale(${s})`} />)}</g>
+          <g>{flowerCoords.map(([x, y, s], i) => <use key={i} href="#flower" transform={`translate(${x} ${y}) scale(${s})`} />)}</g>
+
+          {/* Foreground Pines */}
+          <use href="#fir" transform="translate(188 898) scale(2.53)" />
+          <use href="#fir" transform="translate(65 986) scale(1.79)" />
+          <use href="#fir" transform="translate(2627 1020) scale(1.8)" />
+          <use href="#fir" transform="translate(2727 932) scale(2.25)" />
+
+          {/* Cabin */}
+          <ellipse cx="2144" cy="1091" rx="134" ry="10" fill="#374428" opacity=".52" />
+          <path fill="#936153" d="M2033 1020 2079 963 2122 1017H2244V1086H2033Z" />
+          <path fill="#a36e60" d="M2033 1020 2079 963 2122 1017V1086H2033Z" />
+          <path fill="#321627" d="M2059 1086V1050a17.5 18 0 0 1 35 0V1086Z" />
+          <circle cx="2086" cy="1066" r="2.5" fill="#f3d34b" />
+          <circle cx="2077" cy="999" r="8" fill="#f4d55b" />
+          <circle cx="2189" cy="1052" r="57" fill="url(#lamp)" />
+          <rect x="2169" y="1032" width="42" height="35" rx="3" fill="#f6d451" />
+          <path stroke="#401f2d" strokeWidth="3.7" d="M2190 1032V1068M2169 1049H2211" />
+          <rect x="2163" y="1066" width="54" height="6" rx="2" fill="#3a1724" />
+          <path d="M2201 936H2223V973H2201Z" fill="#653b4d" />
+          <rect x="2198" y="928" width="29" height="10" rx="1" fill="#d9cce5" />
+          <path fill="#51263e" d="M2015 1021 2077 940H2215L2259 1018H2136L2122 1026 2079 964 2031 1026Z" />
+          <path fill="#3c1a30" d="M2015 1021 2077 947 2136 1018 2122 1026 2079 964 2031 1026Z" />
           <g className="smoke">
-            <circle cx="42" cy="-5" r="5" fill="url(#chimneySmoke)" />
-            <circle cx="46" cy="-16" r="7" fill="url(#chimneySmoke)" opacity="0.7" />
+            <circle cx="2227" cy="885" r="15" fill="url(#smoke)" />
+            <circle cx="2242" cy="846" r="21" fill="url(#smoke)" opacity=".5" />
           </g>
-          <rect x="6" y="18" width="44" height="28" rx="2" fill="#936153" />
-          <polygon points="0,20 28,0 56,20" fill="#51263e" />
-          <rect x="14" y="25" width="10" height="10" rx="1.5" fill="#f6d451" />
-          <rect x="31" y="28" width="10" height="18" rx="1" fill="#321627" />
         </g>
 
-        {/* Glowing Base Camp Tent */}
-        <g transform="translate(866, 616)">
-          <circle cx="18" cy="18" r="28" fill="url(#campLamp)" opacity="0.5" />
-          <polygon points="0,26 18,0 36,26" fill="#be759d" />
-          <polygon points="13,26 18,12 23,26" fill="#f5d052" />
+        {/* Tent */}
+        <path d="M1242 1151 1268 1144M1346 1144 1372 1151" fill="none" stroke="#372139" strokeWidth="2.4" />
+        <path fill="#be759d" d="M1255 1147Q1271 1104 1309 1085Q1343 1099 1359 1147Z" />
+        <path fill="#d78bb6" d="M1255 1147Q1271 1104 1309 1085L1304 1147Z" />
+        <path fill="#f5d052" d="M1290 1147Q1294 1116 1309 1085L1304 1147ZM1309 1085Q1325 1109 1324 1147H1312Z" />
+        <circle cx="1309" cy="1126" r="63" fill="url(#lamp)" opacity=".43" />
+
+        {/* 93-Stone Trail & 4 Milestone Flags */}
+        {stones.map(({ x, y }, i) => (
+          <circle key={i} cx={x} cy={y} r={5.9 - i * 0.027} fill={(i + 1) / 93 <= value ? 'var(--marker)' : '#fff'} opacity=".95" />
+        ))}
+        {[
+          [1737, 971, 0.82, 1.05, 0.23],
+          [1409, 818, 0.79, 1.09, 0.5],
+          [1593, 657, 0.72, 1.05, 0.75],
+          [1542, 365, 1.31, 1.37, 1],
+        ].map(([x, y, sx, sy, threshold]) => (
+          <g transform={`translate(${x} ${y}) scale(${sx} ${sy})`} key={x}>
+            <path fill={value >= threshold ? 'var(--marker)' : '#fff9ff'} d="M0 1C15-5 28 9 44 12C27 17 12 29 0 25Z" />
+            <path d="M0 1V50" fill="none" stroke="#42273b" strokeWidth="4" strokeLinecap="round" />
+          </g>
+        ))}
+
+        {/* Hiker & Speech Bubble */}
+        <g transform={`translate(${hiker.x} ${hiker.y})`}>
+          <circle cx="0" cy="-24" r="10" fill="#32391e" />
+          <rect x="-9" y="-12" width="18" height="22" rx="6" fill="var(--shirt)" />
+          <line x1="-4" y1="10" x2="-8" y2="24" stroke="#32391e" strokeWidth="4.5" strokeLinecap="round" />
+          <line x1="4" y1="10" x2="8" y2="24" stroke="#32391e" strokeWidth="4.5" strokeLinecap="round" />
+          <g transform="translate(0 -58)">
+            <rect x="-40" y="-20" width="80" height="34" rx="17" fill="rgba(255,255,255,0.92)" />
+            <text x="0" y="4" textAnchor="middle" fontFamily="sans-serif" fontSize="20" fontWeight="700" fill="#32391e">{pctLabel}</text>
+          </g>
         </g>
 
-        {/* Winding Dotted Trail */}
-        <path d="M 910,625 Q 955,600 915,565 T 918,495 T 926,415 T 942,340"
-          fill="none" stroke="rgba(255,255,255,0.88)" strokeWidth="2.6" strokeDasharray="4 7" strokeLinecap="round" />
-
-        {/* Hiker & Progress Badge */}
-        <g transform={`translate(${hiker.x}, ${hiker.y})`}>
-          <circle cx="0" cy="-10" r="4.5" fill="#32391e" />
-          <rect x="-4" y="-5" width="8" height="10" rx="3" fill="#b86a78" />
-          <line x1="-2" y1="5" x2="-4" y2="12" stroke="#32391e" strokeWidth="2" strokeLinecap="round" />
-          <line x1="2" y1="5" x2="4" y2="12" stroke="#32391e" strokeWidth="2" strokeLinecap="round" />
-          <g transform="translate(0, -28)">
-            <rect x="-19" y="-10" width="38" height="18" rx="9" fill="rgba(255,255,255,0.92)" />
-            <text x="0" y="2.5" textAnchor="middle" fontFamily="sans-serif" fontSize="10" fontWeight="700" fill="#32391e">{pctLabel}</text>
-          </g>
+        {/* Drifting Petals */}
+        <g className="particles">
+          {enumerate(34).map(i => {
+            const x = random(i + 23) * 3024, y = 350 + random(i + 31) * 762;
+            return (
+              <g key={i} transform={`translate(${x} ${y}) scale(${random(236 + i) * 0.62 + 0.68})`}>
+                <g className="sway" style={{ animationDelay: `${-random(683 + i) * 31}s`, animationDuration: `${9 + random(i + 8) * 6}s` }}>
+                  <path transform={`rotate(${random(i) * 360})`} d="M-10 0Q2-10 12 0Q0 11-10 0" opacity=".88" fill={i % 2 ? '#fff2ee' : '#ffbfde'} />
+                </g>
+              </g>
+            );
+          })}
         </g>
       </svg>
     </div>

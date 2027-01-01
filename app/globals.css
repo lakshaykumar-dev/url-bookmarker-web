@@ -74,18 +74,55 @@ input::placeholder { color: var(--muted); opacity: 1; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 
-/* ---------- Full-bleed Scenic Backdrop ---------- */
+/* ---------- Full-bleed Scenic Backdrop (2027-personal-dashboard tokens) ---------- */
 .scenery-layer {
   position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none;
+  --sky-a: #dda4bb; --sky-b: #eab6c2; --sky-c: #ffd4be;
+  --glow: #fff1c5; --sun: #ffde8c;
+  --ridge-light: #c7abc4; --ridge-dark: #af89ab;
+  --peak-deep: #755478; --peak-dark: #91658a; --peak-light: #d0a6b3; --peak-mid: #be8ea7;
+  --hill-light: #a29d84; --hill-dark: #7e8162; --veil: #e1c3b4;
+  --snow: #fff4f1; --snow-side: #e3cbd6;
+  --tree: #344126; --tree-light: #546332;
+  --far-ground: #b1c787; --far-end: #a0b67c;
+  --field-a: #94aa6c; --field-b: #84985d; --field-c: #7c8e52;
+  --path: #b2bb77; --marker: #ae3151; --shirt: #b86a78; --field-ink: #657746;
+}
+.scenery-layer[data-period='dawn'] {
+  --sky-top: color-mix(in srgb, var(--sky-a) 42%, #ffecda);
+  --sky-bottom: color-mix(in srgb, var(--sky-b) 52%, #ffefdd);
+  --terrain-filter: saturate(0.92) brightness(1.04);
+  --cloud: #fffef3;
+}
+.scenery-layer[data-period='day'] {
+  --sky-top: color-mix(in srgb, var(--sky-a) 44%, #a0d7f6);
+  --sky-bottom: color-mix(in srgb, var(--sky-b) 30%, #e2f3fa);
+  --cloud: #fcfdff;
+  --terrain-filter: saturate(1.11) brightness(1.04);
+}
+.scenery-layer[data-period='dusk'] {
+  --sky-top: var(--sky-a);
+  --sky-bottom: var(--sky-b);
+  --cloud: #f5edf8;
+  --terrain-filter: none;
+}
+.scenery-layer[data-period='night'] {
+  --sky-top: color-mix(in srgb, var(--peak-deep) 38%, #141733);
+  --sky-bottom: color-mix(in srgb, var(--sky-a) 40%, #2b2855);
+  --cloud: #9f9bbb;
+  --terrain-filter: brightness(0.67) saturate(0.82);
+  --sun: #fff7d7; --glow: #e6d5fd;
 }
 .scenery-layer svg { width: 100%; height: 100%; display: block; }
 .drift { animation: drift 34s ease-in-out infinite alternate; }
 .drift.slow { animation-duration: 48s; animation-direction: alternate-reverse; }
 .twinkle { animation: twinkle 3.6s ease-in-out infinite; }
 .smoke { animation: smoke 6s ease-in-out infinite; }
-@keyframes drift { from { transform: translateX(-18px); } to { transform: translateX(22px); } }
+.sway { animation: sway 12s linear infinite; }
+@keyframes drift { from { transform: translateX(-28px); } to { transform: translateX(34px); } }
 @keyframes twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
-@keyframes smoke { 0% { transform: translateY(0) scale(0.92); opacity: 0.55; } 100% { transform: translateY(-14px) scale(1.18); opacity: 0; } }
+@keyframes smoke { 0% { transform: translateY(0) scale(0.92); opacity: 0.55; } 100% { transform: translateY(-22px) scale(1.22); opacity: 0; } }
+@keyframes sway { 0% { transform: translate(0, 0) rotate(0deg); opacity: 0; } 15% { opacity: 0.9; } 85% { opacity: 0.9; } 100% { transform: translate(90px, 140px) rotate(120deg); opacity: 0; } }
 
 /* ---------- Buttons ---------- */
 .btn {
