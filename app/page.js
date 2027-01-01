@@ -8,7 +8,7 @@ import { Favicon, host, safeHref } from './favicon';
 import Home from './home';
 import Notes from './notes';
 import Login from './login';
-import Scenery, { resolveTheme } from './scenery';
+import Scenery, { resolveTheme, resolveSeason, HikerFigure } from './scenery';
 
 const ALL = '\0all', HOME = '\0home', TODO = '\0todo', NOTES = '\0notes';
 const folderOf = b => b.folder || 'Unsorted';
@@ -33,6 +33,7 @@ export default function Page() {
   const [session, setSession] = useState();
   const [theme, setTheme] = useState('auto');
   const [season, setSeason] = useState('auto');
+  const [avatar, setAvatar] = useState('male');
 
   useEffect(() => {
     try {
@@ -40,6 +41,8 @@ export default function Page() {
       if (saved) setTheme(saved);
       const savedSeason = localStorage.getItem('bm_season');
       if (savedSeason) setSeason(savedSeason);
+      const savedAvatar = localStorage.getItem('bm_avatar');
+      if (savedAvatar) setAvatar(savedAvatar);
     } catch {}
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
@@ -58,16 +61,20 @@ export default function Page() {
     try { localStorage.setItem('bm_season', season); } catch {}
   }, [season]);
 
+  useEffect(() => {
+    try { localStorage.setItem('bm_avatar', avatar); } catch {}
+  }, [avatar]);
+
   return (
     <>
       <Sprite />
       {session === undefined ? (
-        <Scenery theme={theme} season={season} progressPct={0} />
+        <Scenery theme={theme} season={season} avatar={avatar} progressPct={0} />
       ) : session ? (
-        <App key={session.user.id} user={session.user} theme={theme} setTheme={setTheme} season={season} setSeason={setSeason} />
+        <App key={session.user.id} user={session.user} theme={theme} setTheme={setTheme} season={season} setSeason={setSeason} avatar={avatar} setAvatar={setAvatar} />
       ) : (
         <>
-          <Scenery theme={theme} season={season} progressPct={0} />
+          <Scenery theme={theme} season={season} avatar={avatar} progressPct={0} />
           <Login />
         </>
       )}
@@ -75,7 +82,7 @@ export default function Page() {
   );
 }
 
-function App({ user, theme, setTheme, season, setSeason }) {
+function App({ user, theme, setTheme, season, setSeason, avatar, setAvatar }) {
   const [data, setData] = useState(EMPTY);
   const ref = useRef(EMPTY);
   const [status, setStatus] = useState({});
@@ -160,7 +167,7 @@ function App({ user, theme, setTheme, season, setSeason }) {
   // Clicking outside a panel, or Esc, closes it (focus goes back to the button that opened it). '/' focuses search.
   // Radix Dialog manages outside-click and Escape for 'add'/'edit', so skip the global listener for those.
   useEffect(() => {
-    const isDialog = panel === 'add' || panel === 'edit';
+    const isDialog = panel === 'add' || panel === 'edit' || panel === 'hiker';
     const down = e => { if (!isDialog && !e.target.closest('[data-panel], [data-panel-btn]')) setPanel(null); };
     const key = e => {
       if (!isDialog && e.key === 'Escape' && panel) closePanel();
@@ -420,7 +427,44 @@ function App({ user, theme, setTheme, season, setSeason }) {
 
   return (
     <>
-      <Scenery theme={theme} season={season} progressPct={progressPct} />
+      <Scenery theme={theme} season={season} avatar={avatar} progressPct={progressPct} />
+      {panel === 'hiker' && (
+        <Dialog.Root open onOpenChange={open => { if (!open) closePanel(); }}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="dialog-overlay" />
+            <Dialog.Content className="dialog-content" aria-describedby="hiker-desc">
+              <div className="dialog-form">
+                <div className="dialog-head">
+                  <div>
+                    <Dialog.Title className="dialog-title">Choose your hiker</Dialog.Title>
+                    <Dialog.Description id="hiker-desc" className="dialog-desc">Switch characters or outfits anytime.</Dialog.Description>
+                  </div>
+                  <Dialog.Close asChild>
+                    <button className="icon-btn" type="button" aria-label="Close"><X size={18} /></button>
+                  </Dialog.Close>
+                </div>
+                <div className="hiker-grid">
+                  {[['female', 'Female'], ['male', 'Male']].map(([id, label]) => (
+                    <button key={id} type="button" className={`hiker-card${avatar === id ? ' active' : ''}`} onClick={() => setAvatar(id)}>
+                      <div className="hiker-art">
+                        <svg viewBox="-45 -95 90 110">
+                          <HikerFigure avatar={id} season={resolveSeason(season)} />
+                        </svg>
+                      </div>
+                      <span>{label}</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="panel-buttons">
+                  <Dialog.Close asChild>
+                    <button className="btn primary" type="button">Done</button>
+                  </Dialog.Close>
+                </div>
+              </div>
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
+      )}
       {panel === 'account' && (
         <div className="panel" data-panel role="dialog" aria-labelledby="acct-h">
           <div className="panel-head"><h2 id="acct-h">Your account</h2><button className="icon-btn" aria-label="Close" onClick={closePanel}><I n="x" /></button></div>
@@ -547,7 +591,10 @@ function App({ user, theme, setTheme, season, setSeason }) {
           <div className="season-box" aria-label="Season">
             <div className="season-head">
               <span>Seasons</span>
-              <button type="button" className={`season-auto${season === 'auto' ? ' active' : ''}`} onClick={() => setSeason('auto')}>Auto</button>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button type="button" className="season-auto" onClick={e => openPanel('hiker', e)}>Hiker</button>
+                <button type="button" className={`season-auto${season === 'auto' ? ' active' : ''}`} onClick={() => setSeason('auto')}>Auto</button>
+              </div>
             </div>
             <div className="season-grid">
               {[['spring', 'Spring'], ['summer', 'Summer'], ['autumn', 'Autumn'], ['winter', 'Winter']].map(([id, label]) => (

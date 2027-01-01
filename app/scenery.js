@@ -79,13 +79,46 @@ const flowerCoords = [
 ];
 
 const OUTFITS = {
-  spring: { jacket: '#e97786', shade: '#b8446c', hat: '#efb7ac', trim: '#fff1db', pack: '#58786c', pants: '#393357' },
-  summer: { jacket: '#fff2c7', shade: '#f6a53b', hat: '#f7ce79', trim: '#fff4d6', pack: '#ac5746', pants: '#145262' },
-  autumn: { jacket: '#bb4a36', shade: '#803252', hat: '#f9b842', trim: '#ffe294', pack: '#49524c', pants: '#3a324c' },
-  winter: { jacket: '#ce4770', shade: '#932148', hat: '#554782', trim: '#ffebdd', pack: '#845442', pants: '#2c284a' },
+  female: {
+    spring: { jacket: '#e97786', shade: '#b8446c', hat: '#efb7ac', trim: '#fff1db', pack: '#58786c', pants: '#393357' },
+    summer: { jacket: '#fff2c7', shade: '#f6a53b', hat: '#f7ce79', trim: '#fff4d6', pack: '#ac5746', pants: '#145262' },
+    autumn: { jacket: '#bb4a36', shade: '#803252', hat: '#f9b842', trim: '#ffe294', pack: '#49524c', pants: '#3a324c' },
+    winter: { jacket: '#ce4770', shade: '#932148', hat: '#554782', trim: '#ffebdd', pack: '#845442', pants: '#2c284a' },
+  },
+  male: {
+    spring: { jacket: '#408573', shade: '#235e59', hat: '#25584e', trim: '#e0efc0', pack: '#a5563d', pants: '#313757' },
+    summer: { jacket: '#5eacd2', shade: '#347697', hat: '#f4c568', trim: '#fff1bb', pack: '#95462f', pants: '#29415a' },
+    autumn: { jacket: '#c98042', shade: '#965142', hat: '#70404a', trim: '#fee5b9', pack: '#2d4b49', pants: '#3c3650' },
+    winter: { jacket: '#5365ad', shade: '#313e80', hat: '#d65d45', trim: '#fff3e6', pack: '#6b4c3e', pants: '#2c284a' },
+  },
 };
 
-export default function Scenery({ theme = 'auto', season = 'auto', progressPct = 0 }) {
+export function HikerFigure({ avatar = 'male', season = 'winter' }) {
+  const resolved = resolveSeason(season);
+  const outfit = (OUTFITS[avatar] || OUTFITS.male)[resolved] || OUTFITS.male.winter;
+  return (
+    <g>
+      <ellipse cx="0" cy="4" rx="22" ry="6" fill="rgba(40,30,50,0.22)" />
+      <line x1="16" y1="-22" x2="22" y2="5" stroke="#5b3b2e" strokeWidth="3.5" strokeLinecap="round" />
+      <rect x="-20" y="-44" width="16" height="26" rx="5" fill={outfit.pack} />
+      <line x1="-6" y1="-16" x2="-9" y2="3" stroke={outfit.pants} strokeWidth="7" strokeLinecap="round" />
+      <line x1="6" y1="-16" x2="10" y2="3" stroke={outfit.pants} strokeWidth="7" strokeLinecap="round" />
+      <rect x="-13" y="-46" width="26" height="32" rx="9" fill={outfit.jacket} />
+      <path d="M0 -46 H13 V-14 H0 Z" fill={outfit.shade} opacity="0.35" />
+      {avatar === 'female' && (
+        <path d="M-11 -60 Q-24 -52 -20 -36 Q-14 -40 -11 -48 Z" fill="#2d2438" />
+      )}
+      <circle cx="0" cy="-60" r="14" fill="#fbd8c5" />
+      <circle cx="-4" cy="-61" r="2" fill="#2d2438" />
+      <circle cx="5" cy="-61" r="2" fill="#2d2438" />
+      <path d="M-15 -65 Q0 -84 15 -65 Z" fill={outfit.hat} />
+      <rect x="-16" y="-68" width="32" height="7" rx="3.5" fill={outfit.trim} />
+      <circle cx="0" cy="-78" r="5" fill={outfit.trim} />
+    </g>
+  );
+}
+
+export default function Scenery({ theme = 'auto', season = 'auto', avatar = 'male', progressPct = 0 }) {
   const period = resolveTheme(theme);
   const resolvedSeason = resolveSeason(season);
   const night = period === 'night';
@@ -96,7 +129,6 @@ export default function Scenery({ theme = 'auto', season = 'auto', progressPct =
   const value = Math.max(0, Math.min(1, progressPct / 100));
   const hiker = point(value);
   const pctLabel = value === 1 ? 'Summit!' : `${Math.round(value * 100)}%`;
-  const outfit = OUTFITS[resolvedSeason] || OUTFITS.winter;
 
   const groveColors = resolvedSeason === 'spring'
     ? ['#d886a7', '#f5b5ca', '#ffdee0']
@@ -327,24 +359,7 @@ export default function Scenery({ theme = 'auto', season = 'auto', progressPct =
 
         {/* Detailed Hiker with Hat, Backpack, Walking Stick & Speech Bubble */}
         <g transform={`translate(${hiker.x} ${hiker.y})`}>
-          <ellipse cx="0" cy="4" rx="22" ry="6" fill="rgba(40,30,50,0.22)" />
-          {/* Walking stick */}
-          <line x1="16" y1="-22" x2="22" y2="5" stroke="#5b3b2e" strokeWidth="3.5" strokeLinecap="round" />
-          {/* Backpack */}
-          <rect x="-20" y="-44" width="16" height="26" rx="5" fill={outfit.pack} />
-          {/* Legs */}
-          <line x1="-6" y1="-16" x2="-9" y2="3" stroke={outfit.pants} strokeWidth="7" strokeLinecap="round" />
-          <line x1="6" y1="-16" x2="10" y2="3" stroke={outfit.pants} strokeWidth="7" strokeLinecap="round" />
-          {/* Jacket */}
-          <rect x="-13" y="-46" width="26" height="32" rx="9" fill={outfit.jacket} />
-          <path d="M0 -46 H13 V-14 H0 Z" fill={outfit.shade} opacity="0.35" />
-          {/* Head & Hat */}
-          <circle cx="0" cy="-60" r="14" fill="#fbd8c5" />
-          <circle cx="-4" cy="-61" r="2" fill="#2d2438" />
-          <circle cx="5" cy="-61" r="2" fill="#2d2438" />
-          <path d="M-15 -65 Q0 -84 15 -65 Z" fill={outfit.hat} />
-          <rect x="-16" y="-68" width="32" height="7" rx="3.5" fill={outfit.trim} />
-          <circle cx="0" cy="-78" r="5" fill={outfit.trim} />
+          <HikerFigure avatar={avatar} season={resolvedSeason} />
           {/* Speech Bubble */}
           <g transform="translate(0 -106)">
             <rect x="-42" y="-22" width="84" height="36" rx="18" fill="rgba(255,255,255,0.95)" />

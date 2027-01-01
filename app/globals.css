@@ -438,6 +438,18 @@ main { min-width: 0; padding: 4px 4px 56px; }
 .link-preview-card .info { flex: 1; min-width: 0; }
 .preview-title { font-size: 13.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @keyframes dialog-in { from { opacity: 0; transform: translate(-50%, -47%) scale(.97); } }
+.hiker-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.hiker-card {
+  display: grid; gap: 8px; padding: 10px; border-radius: 16px;
+  border: 2px solid var(--glass-border); background: var(--glass-input-bg);
+  text-align: center; font-weight: 600; font-size: 13.5px; transition: border-color .15s, background .15s;
+}
+.hiker-card.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+.hiker-art {
+  height: 124px; border-radius: 11px; display: grid; place-items: center;
+  background: linear-gradient(180deg, #c58cb6 0%, #e9b3b0 65%, #b3c5d8 65%, #97a9c7 100%);
+}
+.hiker-art svg { width: 96px; height: 114px; }
 
 /* ---------- Home ---------- */
 .home { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 268px; grid-template-areas: "hello hello" "spacer spacer" "main side"; gap: 18px 20px; align-items: start; }
